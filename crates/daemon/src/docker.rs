@@ -192,7 +192,18 @@ fn parse_docker_stats(value: &Value) -> DockerStats {
     }
 }
 
-pub async fn logs(distribution: &str, container_id: &str, lines: usize) -> Result<Vec<String>> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DockerLogEntry {
+    pub stream: server_on_core::event::LogStream,
+    pub timestamp: Option<chrono::DateTime<chrono::Utc>>,
+    pub message: String,
+}
+
+pub async fn logs(
+    distribution: &str,
+    container_id: &str,
+    lines: usize,
+) -> Result<Vec<DockerLogEntry>> {
     let lines = lines.clamp(1, 10_000).to_string();
     let output = run(
         distribution,
@@ -207,12 +218,51 @@ pub async fn logs(distribution: &str, container_id: &str, lines: usize) -> Resul
     )
     .await?;
     let mut entries = Vec::new();
-    for (stream, bytes) in [("stdout", output.stdout), ("stderr", output.stderr)] {
+    for (stream, bytes) in [
+        (server_on_core::event::LogStream::Stdout, output.stdout),
+        (server_on_core::event::LogStream::Stderr, output.stderr),
+    ] {
         for line in String::from_utf8_lossy(&bytes).lines() {
-            entries.push(format!("[{stream}] {line}"));
+            entries.push(parse_docker_log_entry(stream, line));
         }
     }
+    sort_docker_log_entries(&mut entries);
     Ok(entries)
+}
+
+fn sort_docker_log_entries(entries: &mut [DockerLogEntry]) {
+    // Command::output captures stdout and stderr independently. Docker's
+    // RFC3339 timestamps let us restore chronological order without losing
+    // the original stream label. The sort is stable, and entries without a
+    // valid timestamp retain their original order after all timestamped rows.
+    entries.sort_by(|left, right| {
+        match (left.timestamp.as_ref(), right.timestamp.as_ref()) {
+            (Some(left), Some(right)) => left.cmp(right),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => std::cmp::Ordering::Equal,
+        }
+    });
+}
+
+fn parse_docker_log_entry(
+    stream: server_on_core::event::LogStream,
+    line: &str,
+) -> DockerLogEntry {
+    if let Some((candidate, message)) = line.split_once(' ')
+        && let Ok(timestamp) = chrono::DateTime::parse_from_rfc3339(candidate)
+    {
+        return DockerLogEntry {
+            stream,
+            timestamp: Some(timestamp.with_timezone(&chrono::Utc)),
+            message: message.to_owned(),
+        };
+    }
+    DockerLogEntry {
+        stream,
+        timestamp: None,
+        message: line.to_owned(),
+    }
 }
 
 async fn run(distribution: &str, arguments: &[&str]) -> Result<Output> {
@@ -259,6 +309,7 @@ async fn run_with_timeout(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use server_on_core::event::LogStream;
 
     #[test]
     fn parses_docker_stats_fields() {
@@ -271,5 +322,26 @@ mod tests {
         assert_eq!(stats.cpu_percent, Some(12.5));
         assert_eq!(stats.memory_bytes, Some(1_572_864));
         assert_eq!(stats.process_count, Some(17));
+    }
+
+    #[test]
+    fn docker_logs_restore_timestamp_order_and_keep_stream_labels() {
+        let first = parse_docker_log_entry(
+            LogStream::Stderr,
+            "2026-11-29T12:00:01.000000001Z first",
+        );
+        let second = parse_docker_log_entry(
+            LogStream::Stdout,
+            "2026-11-29T12:00:02.000000002Z second",
+        );
+        let unknown = parse_docker_log_entry(LogStream::Stderr, "un timestamped");
+        assert_eq!(first.stream, LogStream::Stderr);
+        assert_eq!(first.message, "first");
+        assert!(first.timestamp.is_some());
+
+        let mut entries = vec![second.clone(), unknown.clone(), first.clone()];
+        sort_docker_log_entries(&mut entries);
+
+        assert_eq!(entries, vec![first, second, unknown]);
     }
 }

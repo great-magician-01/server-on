@@ -39,5 +39,18 @@ async fn main() -> Result<()> {
             tracing::warn!(%error, "健康检查任务退出");
         }
     });
+    let log_manager = manager.clone();
+    tokio::spawn(async move {
+        let mut cleanup = tokio::time::interval(std::time::Duration::from_secs(3_600));
+        cleanup.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        // Startup cleanup already ran in ServiceManager::new.
+        cleanup.tick().await;
+        loop {
+            cleanup.tick().await;
+            if let Err(error) = log_manager.cleanup_expired_logs() {
+                tracing::warn!(%error, "定时清理过期服务日志失败");
+            }
+        }
+    });
     serve(manager).await
 }

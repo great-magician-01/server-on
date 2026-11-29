@@ -66,10 +66,13 @@ impl ServiceManager {
         let store = ConfigStore::new(paths.clone());
         let config = store.load()?;
         let state_store = StateStore::new(&paths);
-        let persisted = state_store.load().unwrap_or_else(|error| {
-            tracing::warn!(%error, "运行状态读取失败，按无恢复记录处理");
-            PersistedState::default()
-        });
+        let (persisted, state_loaded) = match state_store.load() {
+            Ok(state) => (state, true),
+            Err(error) => {
+                tracing::warn!(%error, "运行状态读取失败；为避免重复启动，旧实例恢复将被阻止");
+                (PersistedState::default(), false)
+            }
+        };
         let persisted_ids: BTreeSet<ServiceId> = persisted
             .instances
             .iter()
@@ -82,6 +85,9 @@ impl ServiceManager {
             config.settings.logs.retention_days,
         ));
         let initial_log_sequence = logs.max_sequence();
+        if let Err(error) = logs.cleanup_expired() {
+            tracing::warn!(%error, "启动时清理过期服务日志失败");
+        }
         let statuses = config
             .services
             .iter()
@@ -90,6 +96,10 @@ impl ServiceManager {
                     RuntimeConfig::DockerContainer { .. } => {
                         ServiceStatus::unknown(service.id.clone(), "等待 Docker 自动发现校准状态")
                     }
+                    _ if !state_loaded => ServiceStatus::unknown(
+                        service.id.clone(),
+                        "运行状态读取失败，无法确认旧实例是否仍在运行；请修复状态文件后重启 daemon",
+                    ),
                     _ if persisted_ids.contains(&service.id) => ServiceStatus::unknown(
                         service.id.clone(),
                         "检测到 daemon 重启前的服务实例，等待恢复校验",
@@ -241,6 +251,14 @@ impl ServiceManager {
             .settings
             .discovery
             .scan_stopped_distributions;
+        let status_baselines: BTreeMap<ServiceId, chrono::DateTime<Utc>> = self
+            .inner
+            .statuses
+            .read()
+            .unwrap()
+            .iter()
+            .map(|(id, status)| (id.clone(), status.updated_at))
+            .collect();
         let snapshot = DiscoveryManager::new(scan_stopped).discover().await?;
         // The commit lock is only held over the synchronous reconcile section;
         // all awaits in this method happen before it is taken.
@@ -294,12 +312,13 @@ impl ServiceManager {
                     config.services.push(definition);
                 }
                 let (state, health, message) = docker::container_status(container);
+                let stale = discovery_status_is_stale(&status_baselines, &statuses, &id);
                 let previous_status = statuses.get(&id).cloned();
                 let mut status = previous_status
                     .clone()
                     .unwrap_or_else(|| ServiceStatus::new(id.clone()));
                 status.container_id = Some(container.id.clone());
-                if status.active_operation.is_none() {
+                if status.active_operation.is_none() && !stale {
                     status.state = state;
                     status.health = health;
                     status.message = message;
@@ -347,12 +366,15 @@ impl ServiceManager {
                 ),
                 None => (ServiceState::Unknown, "WSL 发行版未找到".to_owned()),
             };
+            let stale = discovery_status_is_stale(&status_baselines, &statuses, &definition.id);
             let previous_status = statuses.get(&definition.id).cloned();
             let mut status = previous_status
                 .clone()
                 .unwrap_or_else(|| ServiceStatus::new(definition.id.clone()));
-            status.state = state;
-            status.message = Some(message);
+            if status.active_operation.is_none() && !stale {
+                status.state = state;
+                status.message = Some(message);
+            }
             if previous_status
                 .as_ref()
                 .is_none_or(|previous| status_changed(previous, &status))
@@ -729,19 +751,12 @@ impl ServiceManager {
             return Ok(docker::logs(distribution, container_id, limit)
                 .await?
                 .into_iter()
-                .map(|line| {
-                    let (stream, message) = line
-                        .strip_prefix("[stderr] ")
-                        .map_or((LogStream::Stdout, line.as_str()), |line| {
-                            (LogStream::Stderr, line)
-                        });
-                    LogEvent {
-                        service_id: service_id.clone(),
-                        timestamp: Utc::now(),
-                        stream,
-                        message: message.to_owned(),
-                        sequence: 0,
-                    }
+                .map(|entry| LogEvent {
+                    service_id: service_id.clone(),
+                    timestamp: entry.timestamp.unwrap_or_else(Utc::now),
+                    stream: entry.stream,
+                    message: entry.message,
+                    sequence: 0,
                 })
                 .collect());
         }
@@ -1434,11 +1449,24 @@ impl ServiceManager {
     pub fn update_settings(&self, settings: server_on_core::config::AppSettings) -> Result<()> {
         let _commit = self.inner.config_commit.lock().unwrap();
         let mut config = self.inner.config.read().unwrap().clone();
+        let log_settings = settings.logs.clone();
         config.settings = settings;
         config.validate()?;
         self.inner.store.save(&config)?;
         *self.inner.config.write().unwrap() = config;
+        self.inner.logs.update(
+            log_settings.max_file_bytes,
+            log_settings.max_files,
+            log_settings.retention_days,
+        );
+        if let Err(error) = self.cleanup_expired_logs() {
+            tracing::warn!(%error, "设置已保存，但清理过期服务日志失败");
+        }
         Ok(())
+    }
+
+    pub fn cleanup_expired_logs(&self) -> Result<()> {
+        self.inner.logs.cleanup_expired()
     }
 
     pub fn health_candidates(&self) -> Vec<(ServiceDefinition, ServiceStatus)> {
@@ -1632,10 +1660,17 @@ impl ServiceManager {
     ) {
         let manager = self.clone();
         tokio::spawn(async move {
-            let mut lines = BufReader::new(reader).lines();
+            let mut reader = BufReader::new(reader);
             loop {
-                match lines.next_line().await {
-                    Ok(Some(line)) => manager.emit_log(&service_id, stream, line),
+                match next_log_chunk(&mut reader).await {
+                    Ok(Some((line, continued))) => {
+                        let message = if continued {
+                            format!("{line} …[超长日志分段]")
+                        } else {
+                            line
+                        };
+                        manager.emit_log(&service_id, stream, message);
+                    }
                     Ok(None) => break,
                     Err(error) => {
                         manager.emit_log(
@@ -1648,6 +1683,51 @@ impl ServiceManager {
                 }
             }
         });
+    }
+}
+
+const MAX_LOG_LINE_BYTES: usize = 64 * 1024;
+
+/// Read one bounded UTF-8 lossy chunk. Overlong lines are consumed as multiple
+/// chunks instead of being allowed to grow a BufReader/String without limit.
+async fn next_log_chunk<R: AsyncRead + Unpin>(
+    reader: &mut BufReader<R>,
+) -> std::io::Result<Option<(String, bool)>> {
+    let mut bytes = Vec::new();
+    loop {
+        let available = reader.fill_buf().await?;
+        if available.is_empty() {
+            if bytes.is_empty() {
+                return Ok(None);
+            }
+            // Unlike CRLF, a bare carriage return at EOF is log content.
+            return Ok(Some((
+                String::from_utf8_lossy(&bytes).into_owned(),
+                false,
+            )));
+        }
+
+        let newline = available.iter().position(|byte| *byte == b'\n');
+        let content_length = newline.unwrap_or(available.len());
+        let remaining = MAX_LOG_LINE_BYTES - bytes.len();
+        let take = remaining.min(content_length);
+        bytes.extend_from_slice(&available[..take]);
+
+        if newline.is_some() && take == content_length {
+            reader.consume(content_length + 1);
+            if bytes.last() == Some(&b'\r') {
+                bytes.pop();
+            }
+            return Ok(Some((
+                String::from_utf8_lossy(&bytes).into_owned(),
+                false,
+            )));
+        }
+        if bytes.len() == MAX_LOG_LINE_BYTES {
+            reader.consume(take);
+            return Ok(Some((String::from_utf8_lossy(&bytes).into_owned(), true)));
+        }
+        reader.consume(content_length);
     }
 }
 
@@ -1671,6 +1751,19 @@ impl Drop for OperationGuard {
         drop(statuses);
         emit_view_inner(&self.inner, &self.service_id);
     }
+}
+
+fn discovery_status_is_stale(
+    baseline: &BTreeMap<ServiceId, chrono::DateTime<Utc>>,
+    statuses: &BTreeMap<ServiceId, ServiceStatus>,
+    service_id: &ServiceId,
+) -> bool {
+    // A status created or timestamped after the pre-scan baseline belongs to a
+    // newer local operation/observation. Do not overwrite it with this scan's
+    // older result. An absent current status can still be initialized.
+    statuses
+        .get(service_id)
+        .is_some_and(|current| baseline.get(service_id) != Some(&current.updated_at))
 }
 
 fn status_changed(before: &ServiceStatus, after: &ServiceStatus) -> bool {
@@ -1714,6 +1807,95 @@ mod tests {
         let manager =
             ServiceManager::new(AppPaths::from_root(directory.path().to_path_buf())).unwrap();
         (manager, directory)
+    }
+
+    #[tokio::test]
+    async fn corrupt_state_file_blocks_duplicate_auto_start() {
+        let directory = tempfile::tempdir().unwrap();
+        let paths = AppPaths::from_root(directory.path().to_path_buf());
+        let mut definition = ServiceDefinition::windows_script("api", "D:\\tmp", "echo hi");
+        definition.auto_start = true;
+        let id = definition.id.clone();
+        ConfigStore::new(paths.clone())
+            .save(&AppConfig {
+                services: vec![definition],
+                ..AppConfig::default()
+            })
+            .unwrap();
+        std::fs::write(&paths.state_file, b"not json").unwrap();
+
+        let manager = ServiceManager::new(paths).unwrap();
+        assert_eq!(
+            manager.inner.statuses.read().unwrap().get(&id).unwrap().state,
+            ServiceState::Unknown
+        );
+
+        manager.auto_start_services().await;
+
+        assert_eq!(
+            manager.inner.statuses.read().unwrap().get(&id).unwrap().state,
+            ServiceState::Unknown
+        );
+        assert!(!manager.inner.controllers.lock().unwrap().contains_key(&id));
+    }
+
+    #[test]
+    fn discovery_status_baseline_detects_concurrent_updates() {
+        let id = ServiceId::from_string("service:test");
+        let original = ServiceStatus::new(id.clone());
+        let baseline = BTreeMap::from([(id.clone(), original.updated_at)]);
+        let statuses = BTreeMap::from([(id.clone(), original.clone())]);
+        assert!(!discovery_status_is_stale(&baseline, &statuses, &id));
+
+        let mut changed = original.clone();
+        changed.updated_at += chrono::Duration::seconds(1);
+        let statuses = BTreeMap::from([(id.clone(), changed)]);
+        assert!(discovery_status_is_stale(&baseline, &statuses, &id));
+
+        let empty_statuses: BTreeMap<ServiceId, ServiceStatus> = BTreeMap::new();
+        assert!(!discovery_status_is_stale(&baseline, &empty_statuses, &id));
+
+        let empty_baseline = BTreeMap::new();
+        let statuses = BTreeMap::from([(id.clone(), original)]);
+        assert!(discovery_status_is_stale(
+            &empty_baseline,
+            &statuses,
+            &id
+        ));
+    }
+
+    #[tokio::test]
+    async fn log_chunks_handle_newlines_crlf_and_eof() {
+        let input = b"first\nsecond\r\nlast\r";
+        let mut reader = BufReader::new(&input[..]);
+
+        assert_eq!(
+            next_log_chunk(&mut reader).await.unwrap(),
+            Some(("first".into(), false))
+        );
+        assert_eq!(
+            next_log_chunk(&mut reader).await.unwrap(),
+            Some(("second".into(), false))
+        );
+        assert_eq!(
+            next_log_chunk(&mut reader).await.unwrap(),
+            Some(("last\r".into(), false))
+        );
+        assert_eq!(next_log_chunk(&mut reader).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn overlong_log_lines_are_split_at_the_byte_limit() {
+        let input = "x".repeat(MAX_LOG_LINE_BYTES + 10);
+        let mut reader = BufReader::new(input.as_bytes());
+
+        let (first, continued) = next_log_chunk(&mut reader).await.unwrap().unwrap();
+        assert_eq!(first.len(), MAX_LOG_LINE_BYTES);
+        assert!(continued);
+        let (second, continued) = next_log_chunk(&mut reader).await.unwrap().unwrap();
+        assert_eq!(second, "x".repeat(10));
+        assert!(!continued);
+        assert_eq!(next_log_chunk(&mut reader).await.unwrap(), None);
     }
 
     #[test]

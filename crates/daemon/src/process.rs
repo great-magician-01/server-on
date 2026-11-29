@@ -516,6 +516,9 @@ async fn spawn_wsl_process_group(
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped());
     crate::command::hide_console(&mut command);
+    // Every failed handshake path must at least terminate the Windows-side
+    // wsl.exe process. Once a PGID is known, the Linux group is also signalled.
+    command.kill_on_drop(true);
     let mut child = command.spawn().context("无法启动 WSL 服务进程")?;
     let process_id = child.id();
     let stdout = child
@@ -544,11 +547,18 @@ async fn spawn_wsl_process_group(
             bail!("等待 WSL 进程组信息超时");
         }
     }
-    let process_group_id = marker
+    let parsed_group_id = marker
         .trim()
         .strip_prefix("__SERVER_ON_PGID__")
-        .ok_or_else(|| anyhow!("WSL 进程组标识无效：{:?}", marker.trim()))?
-        .parse::<u32>()?;
+        .ok_or_else(|| anyhow!("WSL 进程组标识无效：{:?}", marker.trim()))
+        .and_then(|value| value.parse::<u32>().map_err(|error| anyhow!(error)));
+    let process_group_id = match parsed_group_id {
+        Ok(process_group_id) => process_group_id,
+        Err(error) => {
+            let _ = child.kill().await;
+            return Err(error).context("解析 WSL 进程组标识失败");
+        }
+    };
     let recovery_identity = match wsl_group_identity(distribution, process_group_id).await {
         Ok(identity) => identity,
         Err(error) => {

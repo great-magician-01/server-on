@@ -137,8 +137,13 @@ impl WindowsProcess {
 
         let job_name_string = format!(r"Local\ServerOn-{}", Uuid::new_v4().simple());
         let job_name = wide(&job_name_string);
-        let job = unsafe { CreateJobObjectW(None, PCWSTR(job_name.as_ptr())) }
-            .context("无法创建 Windows Job Object")?;
+        let job = match unsafe { CreateJobObjectW(None, PCWSTR(job_name.as_ptr())) } {
+            Ok(job) => job,
+            Err(error) => {
+                let _ = unsafe { TerminateProcess(process.0, 1) };
+                return Err(error).context("无法创建 Windows Job Object");
+            }
+        };
         let job = Arc::new(OwnedHandle::new(job));
         if let Err(error) = unsafe { AssignProcessToJobObject(job.0, process.0) } {
             let _ = unsafe { TerminateProcess(process.0, 1) };
@@ -190,7 +195,12 @@ impl WindowsProcess {
         } {
             Ok(process) => process,
             // OpenProcess reports a nonexistent PID as ERROR_INVALID_PARAMETER.
-            Err(error) if error.code().0 as u32 == 0x80070057 => return Ok(None),
+            // A missing root does not prove that its descendants also exited:
+            // without their identities, treating this as Stopped could orphan
+            // live children and permit a duplicate service start.
+            Err(error) if error.code().0 as u32 == 0x80070057 => {
+                bail!("受管 Windows 根进程 {pid} 已退出，无法确认其子进程是否仍存活")
+            }
             Err(error) => return Err(error).context("无法重新打开受管 Windows 进程"),
         };
         let process = OwnedHandle::new(process);
@@ -566,10 +576,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn missing_recovery_pid_is_a_completed_exit_not_unknown_identity() {
-        let recovered =
+    fn missing_recovery_pid_requires_conservative_unknown_state() {
+        assert!(
             WindowsProcess::recover(r"Local\ServerOn-missing-test", u32::MAX, Some(Utc::now()))
-                .unwrap();
-        assert!(recovered.is_none());
+                .is_err()
+        );
     }
 }

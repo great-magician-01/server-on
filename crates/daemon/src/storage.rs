@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use uuid::Uuid;
 
 const MAX_CONFIG_BACKUPS: usize = 10;
@@ -64,14 +65,20 @@ impl ConfigStore {
         config.validate()?;
         self.ensure_directories()?;
         let bytes = serde_json::to_vec_pretty(config)?;
-        atomic_write(&self.paths.config_file, &bytes)?;
+        // Prepare a recoverable copy before committing the primary file. Once
+        // the primary replacement succeeds, backup pruning is best-effort only:
+        // reporting failure after that point would leave callers with a stale
+        // in-memory config even though the on-disk config had already changed.
         let backup = self.paths.backups_dir.join(format!(
             "config-{}-{}.json",
             Utc::now().format("%Y%m%dT%H%M%S%.3fZ"),
             Uuid::new_v4().simple()
         ));
         atomic_write(&backup, &bytes)?;
-        self.prune_backups()?;
+        atomic_write(&self.paths.config_file, &bytes)?;
+        if let Err(error) = self.prune_backups() {
+            tracing::warn!(%error, "配置已保存，但清理旧备份失败");
+        }
         Ok(())
     }
 
@@ -151,19 +158,26 @@ impl StateStore {
 
 pub struct LogStore {
     root: PathBuf,
-    max_file_bytes: u64,
-    max_files: u32,
-    retention_days: u32,
+    max_file_bytes: AtomicU64,
+    max_files: AtomicU32,
+    retention_days: AtomicU32,
 }
 
 impl LogStore {
     pub fn new(root: PathBuf, max_file_bytes: u64, max_files: u32, retention_days: u32) -> Self {
         Self {
             root,
-            max_file_bytes: max_file_bytes.max(1),
-            max_files: max_files.max(1),
-            retention_days,
+            max_file_bytes: AtomicU64::new(max_file_bytes.max(1)),
+            max_files: AtomicU32::new(max_files.max(1)),
+            retention_days: AtomicU32::new(retention_days),
         }
+    }
+
+    pub fn update(&self, max_file_bytes: u64, max_files: u32, retention_days: u32) {
+        self.max_file_bytes
+            .store(max_file_bytes.max(1), Ordering::Relaxed);
+        self.max_files.store(max_files.max(1), Ordering::Relaxed);
+        self.retention_days.store(retention_days, Ordering::Relaxed);
     }
 
     pub fn append(&self, event: &LogEvent) -> Result<()> {
@@ -175,7 +189,8 @@ impl LogStore {
         let current_size = fs::metadata(&path)
             .map(|metadata| metadata.len())
             .unwrap_or(0);
-        if current_size > 0 && current_size + bytes.len() as u64 > self.max_file_bytes {
+        let max_file_bytes = self.max_file_bytes.load(Ordering::Relaxed);
+        if current_size > 0 && current_size.saturating_add(bytes.len() as u64) > max_file_bytes {
             self.rotate(&directory)?;
         }
         let mut file = fs::OpenOptions::new()
@@ -191,12 +206,14 @@ impl LogStore {
         service_id: &server_on_core::config::ServiceId,
         limit: usize,
     ) -> Result<Vec<LogEvent>> {
+        let limit = limit.min(10_000);
         if limit == 0 {
             return Ok(Vec::new());
         }
         let directory = self.service_directory(service_id);
         let mut files = Vec::new();
-        for index in (1..self.max_files).rev() {
+        let max_files = self.max_files.load(Ordering::Relaxed);
+        for index in (1..max_files).rev() {
             let path = directory.join(format!("{index}.jsonl"));
             if path.exists() {
                 files.push(path);
@@ -263,7 +280,11 @@ impl LogStore {
         if !self.root.exists() {
             return Ok(());
         }
-        let cutoff = Utc::now() - chrono::Duration::days(i64::from(self.retention_days));
+        let retention_days = self.retention_days.load(Ordering::Relaxed);
+        if retention_days == 0 {
+            return Ok(());
+        }
+        let cutoff = Utc::now() - chrono::Duration::days(i64::from(retention_days));
         for entry in fs::read_dir(&self.root)? {
             let entry = entry?;
             if !entry.file_type()?.is_dir() {
@@ -286,15 +307,16 @@ impl LogStore {
     }
 
     fn rotate(&self, directory: &Path) -> Result<()> {
-        if self.max_files <= 1 {
+        let max_files = self.max_files.load(Ordering::Relaxed);
+        if max_files <= 1 {
             fs::remove_file(directory.join("current.jsonl"))?;
             return Ok(());
         }
-        let oldest = directory.join(format!("{}.jsonl", self.max_files - 1));
+        let oldest = directory.join(format!("{}.jsonl", max_files - 1));
         if oldest.exists() {
             fs::remove_file(oldest)?;
         }
-        for index in (1..self.max_files - 1).rev() {
+        for index in (1..max_files - 1).rev() {
             let source = directory.join(format!("{index}.jsonl"));
             if source.exists() {
                 fs::rename(source, directory.join(format!("{}.jsonl", index + 1)))?;
@@ -406,5 +428,30 @@ mod tests {
         assert_eq!(events.len(), 5);
         assert_eq!(events.last().unwrap().message, "message-11-padding-padding");
         assert_eq!(store.max_sequence(), 12);
+    }
+
+    #[test]
+    fn updated_log_file_limit_applies_without_recreating_store() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = LogStore::new(directory.path().to_path_buf(), 1_000_000, 3, 7);
+        let service_id = ServiceId::new();
+        let event = |sequence, message: &str| LogEvent {
+            service_id: service_id.clone(),
+            timestamp: Utc::now(),
+            stream: LogStream::Stdout,
+            message: message.to_owned(),
+            sequence,
+        };
+        store.append(&event(1, "before update")).unwrap();
+
+        store.update(1, 3, 7);
+        store.append(&event(2, "after update")).unwrap();
+
+        let service_directory = store.service_directory(&service_id);
+        assert!(service_directory.join("1.jsonl").exists());
+        assert!(service_directory.join("current.jsonl").exists());
+        let events = store.recent(&service_id, 10).unwrap();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[1].message, "after update");
     }
 }
