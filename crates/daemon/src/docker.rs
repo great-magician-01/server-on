@@ -235,14 +235,14 @@ fn sort_docker_log_entries(entries: &mut [DockerLogEntry]) {
     // RFC3339 timestamps let us restore chronological order without losing
     // the original stream label. The sort is stable, and entries without a
     // valid timestamp retain their original order after all timestamped rows.
-    entries.sort_by(|left, right| {
-        match (left.timestamp.as_ref(), right.timestamp.as_ref()) {
+    entries.sort_by(
+        |left, right| match (left.timestamp.as_ref(), right.timestamp.as_ref()) {
             (Some(left), Some(right)) => left.cmp(right),
             (Some(_), None) => std::cmp::Ordering::Less,
             (None, Some(_)) => std::cmp::Ordering::Greater,
             (None, None) => std::cmp::Ordering::Equal,
-        }
-    });
+        },
+    );
 }
 
 fn parse_docker_log_entry(stream: server_on_core::event::LogStream, line: &str) -> DockerLogEntry {
@@ -323,14 +323,10 @@ mod tests {
 
     #[test]
     fn docker_logs_restore_timestamp_order_and_keep_stream_labels() {
-        let first = parse_docker_log_entry(
-            LogStream::Stderr,
-            "2026-11-29T12:00:01.000000001Z first",
-        );
-        let second = parse_docker_log_entry(
-            LogStream::Stdout,
-            "2026-11-29T12:00:02.000000002Z second",
-        );
+        let first =
+            parse_docker_log_entry(LogStream::Stderr, "2026-11-29T12:00:01.000000001Z first");
+        let second =
+            parse_docker_log_entry(LogStream::Stdout, "2026-11-29T12:00:02.000000002Z second");
         let unknown = parse_docker_log_entry(LogStream::Stderr, "un timestamped");
         assert_eq!(first.stream, LogStream::Stderr);
         assert_eq!(first.message, "first");

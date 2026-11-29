@@ -1701,10 +1701,7 @@ async fn next_log_chunk<R: AsyncRead + Unpin>(
                 return Ok(None);
             }
             // Unlike CRLF, a bare carriage return at EOF is log content.
-            return Ok(Some((
-                String::from_utf8_lossy(&bytes).into_owned(),
-                false,
-            )));
+            return Ok(Some((String::from_utf8_lossy(&bytes).into_owned(), false)));
         }
 
         let newline = available.iter().position(|byte| *byte == b'\n');
@@ -1718,10 +1715,7 @@ async fn next_log_chunk<R: AsyncRead + Unpin>(
             if bytes.last() == Some(&b'\r') {
                 bytes.pop();
             }
-            return Ok(Some((
-                String::from_utf8_lossy(&bytes).into_owned(),
-                false,
-            )));
+            return Ok(Some((String::from_utf8_lossy(&bytes).into_owned(), false)));
         }
         if bytes.len() == MAX_LOG_LINE_BYTES {
             reader.consume(take);
@@ -1826,14 +1820,28 @@ mod tests {
 
         let manager = ServiceManager::new(paths).unwrap();
         assert_eq!(
-            manager.inner.statuses.read().unwrap().get(&id).unwrap().state,
+            manager
+                .inner
+                .statuses
+                .read()
+                .unwrap()
+                .get(&id)
+                .unwrap()
+                .state,
             ServiceState::Unknown
         );
 
         manager.auto_start_services().await;
 
         assert_eq!(
-            manager.inner.statuses.read().unwrap().get(&id).unwrap().state,
+            manager
+                .inner
+                .statuses
+                .read()
+                .unwrap()
+                .get(&id)
+                .unwrap()
+                .state,
             ServiceState::Unknown
         );
         assert!(!manager.inner.controllers.lock().unwrap().contains_key(&id));
