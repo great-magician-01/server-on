@@ -245,10 +245,7 @@ fn sort_docker_log_entries(entries: &mut [DockerLogEntry]) {
     });
 }
 
-fn parse_docker_log_entry(
-    stream: server_on_core::event::LogStream,
-    line: &str,
-) -> DockerLogEntry {
+fn parse_docker_log_entry(stream: server_on_core::event::LogStream, line: &str) -> DockerLogEntry {
     if let Some((candidate, message)) = line.split_once(' ')
         && let Ok(timestamp) = chrono::DateTime::parse_from_rfc3339(candidate)
     {

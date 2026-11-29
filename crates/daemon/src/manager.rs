@@ -1857,11 +1857,7 @@ mod tests {
 
         let empty_baseline = BTreeMap::new();
         let statuses = BTreeMap::from([(id.clone(), original)]);
-        assert!(discovery_status_is_stale(
-            &empty_baseline,
-            &statuses,
-            &id
-        ));
+        assert!(discovery_status_is_stale(&empty_baseline, &statuses, &id));
     }
 
     #[tokio::test]
