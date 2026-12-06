@@ -7,21 +7,42 @@ export struct ServiceItem {
     state: string,
     health: string,
     matches-search: bool,
+    group: string,
+    resource: string,
+    show-health: bool,
+    checked: bool,
+    draft: bool,
+    can-start: bool,
+    can-stop: bool,
+    can-restart: bool,
 }
 
-export struct DistributionItem {
+// 列表的一行：分组标题或服务行
+export struct ListRow {
+    kind: string,
+    title: string,
+    count: int,
+    service: ServiceItem,
+}
+
+// 侧栏"运行环境"的一项
+export struct EnvItem {
+    key: string,
     name: string,
-    version: string,
-    state: string,
-    engine-state: string,
-    engine-label: string,
-    container-count: int,
+    meta: string,
+    kind: string,
+    ok: bool,
 }
 
 export struct LogLine {
     time: string,
     level: string,
     message: string,
+    number: int,
+    has-hit: bool,
+    before: string,
+    hit: string,
+    after: string,
 }
 
 export struct ServiceConfig {
@@ -38,10 +59,9 @@ export struct ServiceConfig {
     working-directory: string,
     shell: string,
     script: string,
-    environment: string,
     health-check-kind: string,
     health-target: string,
-    stop-timeout: int,
+    stop-timeout: string,
     auto-start: bool,
     restart-policy: string,
     ports: string,
@@ -49,6 +69,61 @@ export struct ServiceConfig {
     uptime: string,
     cpu: string,
     memory: string,
+    group: string,
+    enabled: bool,
+    restart-kind: string,
+    restart-attempts: string,
+    restart-delay: string,
+    health-interval: string,
+    health-timeout: string,
+    editable: bool,
+    draft: bool,
+    container-id: string,
+    image: string,
+    compose: string,
+    exit-code: string,
+    started-at: string,
+    health-check-label: string,
+    depends-label: string,
+    url: string,
+}
+
+export struct EnvRow {
+    key: string,
+    value: string,
+}
+
+export struct DepRow {
+    id: string,
+    name: string,
+    condition: string,
+}
+
+export struct HistoryItem {
+    time: string,
+    operation: string,
+    ok: bool,
+    message: string,
+}
+
+export struct ToastItem {
+    id: int,
+    kind: string,
+    title: string,
+    detail: string,
+    action: string,
+    action-kind: string,
+}
+
+export struct BatchResultItem {
+    name: string,
+    ok: bool,
+    message: string,
+}
+
+export struct SegmentOption {
+    value: string,
+    label: string,
 }
 
 export struct MetricPoint {

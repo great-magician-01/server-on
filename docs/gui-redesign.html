@@ -1,0 +1,1573 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ServerOn GUI 改版设计稿</title>
+<style>
+/* ===================== 说明页面 ===================== */
+:root{
+  --page:#f7f5f0;--note:#fff;--line:#e9e3d6;--ink:#14171e;--ink-2:#3a4256;--ink-3:#7c7a72;
+  --pa:#086DA9;--pa-soft:rgba(8,109,169,.08);
+  --font:"Microsoft YaHei UI","Segoe UI Variable Text","Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,"Noto Sans Mono",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--page);color:var(--ink-2);font:14px/1.6 var(--font);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:0 32px}
+.hero{padding:40px 0 14px}
+.eyebrow{font-size:12px;letter-spacing:.14em;color:var(--pa);font-weight:600}
+h1{font-size:30px;line-height:1.32;margin:10px 0 12px;color:var(--ink);font-weight:600;letter-spacing:-.01em}
+.lead{font-size:15px;max-width:820px;margin:0;color:var(--ink-2)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:18px;font-size:12px;color:var(--ink-3)}
+.meta b{color:var(--ink-2);font-weight:600;margin-right:6px}
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin-top:20px}
+.jump a{font-size:12px;color:var(--ink-2);text-decoration:none;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--note)}
+.jump a:hover{border-color:var(--pa);color:var(--pa)}
+section{padding:44px 0 8px}
+h2{font-size:22px;line-height:1.35;margin:0 0 6px;color:var(--ink);font-weight:600}
+.sec-lead{font-size:13px;color:var(--ink-3);margin:0 0 18px;max-width:820px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.note{background:var(--note);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:0 2px 8px rgba(0,0,0,.04);min-width:0;overflow-x:auto}
+.note.wide{grid-column:1/-1}
+.note h3{font-size:15px;line-height:1.45;margin:0 0 4px;color:var(--ink);font-weight:600}
+.note p{margin:0 0 10px;font-size:13px;color:var(--ink-2)}
+.note p:last-child{margin-bottom:0}
+.note code,.mono{font-family:var(--mono);font-size:12px}
+.note code{background:#f3f0e8;border-radius:4px;padding:1px 5px;color:var(--ink)}
+.ba{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}
+.ba>div{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fcfbf8;min-width:0}
+.ba .tag{display:inline-block;font-size:11px;font-weight:600;color:var(--ink-3);margin-bottom:8px}
+.ba .tag.new{color:var(--pa)}
+.cap-note{font-size:11px;color:var(--ink-3);margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;font-weight:600;color:var(--ink-3);letter-spacing:.04em}
+tr:last-child td{border-bottom:0}
+td.num{font-family:var(--mono);font-size:12px;color:var(--ink-2)}
+kbd{font:11px var(--mono);padding:2px 6px;border-radius:5px;border:1px solid var(--line);background:#fff;color:var(--ink-2);box-shadow:0 1px 0 var(--line);white-space:nowrap}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid rgba(20,23,30,.18);vertical-align:-2px;margin-right:6px}
+.timeline{list-style:none;margin:0;padding:0;position:relative}
+.timeline::before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:2px;background:var(--pa);opacity:.22}
+.timeline li{position:relative;padding:0 0 20px 34px}
+.timeline li:last-child{padding-bottom:0}
+.timeline li::before{content:"";position:absolute;left:3px;top:5px;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--pa)}
+.timeline h4{margin:0 0 2px;font-size:14px;color:var(--ink);font-weight:600}
+.timeline p{margin:0;font-size:13px}
+.timeline .files{font:12px var(--mono);color:var(--ink-3);margin-top:4px}
+.timeline .ok{font-size:12px;color:var(--ink-3);margin-top:2px}
+.seq{width:100%;height:auto;display:block}
+.scope{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.scope ul{margin:6px 0 0;padding-left:18px;font-size:13px}
+.scope li{margin:2px 0}
+footer{padding:36px 0 56px;font-size:12px;color:var(--ink-3)}
+footer p{margin:0 0 4px}
+
+/* ===================== 视觉稿舞台 ===================== */
+.stage{background:#efece4;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 24px 28px;margin-top:14px;overflow-x:auto}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;max-width:1328px;margin:0 auto 14px;font-size:12px;color:var(--ink-3)}
+.ctl .grp{display:flex;align-items:center;gap:6px}
+.ctl .segp{display:inline-flex;background:#fff;border:1px solid var(--line);border-radius:8px;padding:2px}
+.ctl .segp button{border:0;background:none;font:12px var(--font);color:var(--ink-2);padding:4px 10px;border-radius:6px;cursor:pointer}
+.ctl .segp button:hover{background:var(--pa-soft)}
+.ctl .segp button.on{background:var(--pa);color:#fff}
+.ctl .tip{margin-left:auto}
+.win-wrap{margin:0 auto;position:relative;width:1280px;height:800px}
+.win{width:1280px;height:800px;border-radius:10px;overflow:hidden;position:relative;transform-origin:top left;box-shadow:0 24px 60px -18px rgba(20,23,30,.35),0 0 0 1px rgba(20,23,30,.14)}
+.ctl-title{font-size:13px;font-weight:600;color:var(--ink)}
+.win.compact{width:1024px;height:720px}
+
+/* ===================== 应用 token（对应 theme.slint） ===================== */
+.app{--r:8px;--r-lg:12px;--r-sm:6px;display:flex;flex-direction:column;height:100%;background:var(--bg);color:var(--text);font:12px/1.45 var(--font);position:relative;overflow:hidden}
+.app *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--border-strong) transparent}
+.app *::-webkit-scrollbar{width:10px;height:10px}
+.app *::-webkit-scrollbar-track{background:transparent}
+.app *::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:999px;border:3px solid transparent;background-clip:content-box}
+.app *::-webkit-scrollbar-thumb:hover{background:var(--text-3);border:3px solid transparent;background-clip:content-box}
+.app button{font-family:inherit}
+.app[data-theme="dark"]{
+  --bg:#0D131A;--bg-deep:#0C141D;--surface:#111922;--panel:#151E28;--panel-raised:#1A242F;--panel-hover:#1C2935;--sidebar:#0F161E;
+  --border:#293642;--border-soft:#202D38;--border-strong:#3C4A5C;
+  --text:#EDF4FA;--text-2:#B4C3D3;--text-3:#8E9FB2;
+  --accent:#60CDFF;--accent-strong:#2FA9F4;--accent-soft:#122D3F;
+  --success:#54DCA0;--warning:#F3C76F;--danger:#FF8B9C;--info:#82C5FF;
+  --kind-windows:#82C5FF;--kind-wsl:#C4B5FD;--kind-container:#5EEAD4;
+  --log-bg:#0C141D;--log-text:#C6D3E1;
+  --btn-bg:#60CDFF;--btn-fg:#06202E;
+  --shadow:0 14px 36px -10px rgba(0,0,0,.6);
+  --overlay:rgba(255,255,255,.045);
+  --sk1:#1A242F;--sk2:#243242;
+  --f-bg:rgba(255,255,255,.06);--f-bd:rgba(255,255,255,.1);
+}
+.app[data-theme="light"]{
+  --bg:#EDF2F7;--bg-deep:#F6F8FB;--surface:#FFFFFF;--panel:#FFFFFF;--panel-raised:#F7F9FC;--panel-hover:#EDF3F8;--sidebar:#F4F7FA;
+  --border:#D7E1EA;--border-soft:#E4EBF1;--border-strong:#B8C6D6;
+  --text:#182432;--text-2:#465A6E;--text-3:#607286;
+  --accent:#086DA9;--accent-strong:#075D91;--accent-soft:#E3F1FA;
+  --success:#0B7050;--warning:#875200;--danger:#B32E45;--info:#185F9E;
+  --kind-windows:#185F9E;--kind-wsl:#674CA5;--kind-container:#08736B;
+  --log-bg:#F6F8FB;--log-text:#36495D;
+  --btn-bg:#086DA9;--btn-fg:#FFFFFF;
+  --shadow:0 14px 36px -10px rgba(21,48,77,.28);
+  --overlay:rgba(11,53,84,.04);
+  --sk1:#EDF2F7;--sk2:#DFE8F0;
+  --f-bg:#fdfdfd;--f-bd:#e5e5e5;
+}
+.app.mini{height:auto;overflow:visible;border:1px solid var(--border-soft);border-radius:10px;padding:12px;background:var(--bg);display:block}
+.ic{flex:none;display:block}
+.app .sp{flex:1;min-width:0}
+.app .rel{position:relative}
+.app i.dot{width:6px;height:6px;border-radius:50%;background:var(--t,var(--text-3));display:inline-block;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes sk{0%{background-position:100% 0}100%{background-position:0 0}}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.app .spin{width:12px;height:12px;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 25%,transparent);border-top-color:currentColor;animation:spin .7s linear infinite;flex:none;display:inline-block}
+
+/* 窗口标题栏 */
+.cap{height:32px;flex:none;display:flex;align-items:center;padding-left:12px;background:var(--surface);border-bottom:1px solid var(--border-soft);color:var(--text-3);font-size:12px;user-select:none}
+.cap .ttl{margin-left:8px;flex:1}
+.cap .wbtn{width:46px;height:100%;display:grid;place-items:center;color:var(--text-2)}
+.cap .wbtn:hover{background:var(--overlay)}
+.cap .wbtn.x:hover{background:#c42b1c;color:#fff}
+
+/* 顶栏 */
+.hdr{height:56px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--surface);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;color:var(--text);letter-spacing:.01em}
+.conn{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:999px;font-size:11px;color:var(--t);background:color-mix(in srgb,var(--t) 12%,transparent);border:1px solid color-mix(in srgb,var(--t) 28%,transparent);white-space:nowrap}
+.conn.ok{--t:var(--success)}
+.conn.bad{--t:var(--danger)}
+.app .search{position:relative;height:32px;display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;border-radius:var(--r);background:var(--panel-raised);border:1px solid var(--border-soft);color:var(--text-3)}
+.app .search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.app .search input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font:12px var(--font)}
+.app .search input::placeholder{color:var(--text-3)}
+.app .search .kbd{font:11px var(--mono);padding:1px 5px;border-radius:4px;border:1px solid var(--border);color:var(--text-3);white-space:nowrap}
+#searchBox{width:340px}
+.app .search.sm{height:30px;flex:1}
+
+/* 按钮 */
+.app .btn{height:32px;padding:0 13px;border-radius:var(--r);border:1px solid var(--border);background:var(--panel-raised);color:var(--text);font:500 12px/1 var(--font);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s,opacity .12s}
+.app .btn:hover{background:var(--panel-hover);border-color:var(--border-strong)}
+.app .btn.primary{background:var(--btn-bg);border-color:transparent;color:var(--btn-fg)}
+.app .btn.primary:hover{filter:brightness(1.08)}
+.app .btn.ghost{background:transparent;border-color:transparent;color:var(--text-2)}
+.app .btn.ghost:hover{background:var(--panel-hover);color:var(--text)}
+.app .btn.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,transparent)}
+.app .btn.danger:hover{background:color-mix(in srgb,var(--danger) 12%,transparent)}
+.app .btn.on{border-color:var(--accent);color:var(--accent)}
+.app .btn.sm{height:28px;padding:0 10px}
+.app .btn:disabled{opacity:.55;cursor:default;pointer-events:none}
+.app .ibtn{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:var(--r);border:1px solid transparent;background:transparent;color:var(--text-2);cursor:pointer;transition:background .12s,color .12s}
+.app .ibtn:hover{background:var(--panel-hover);border-color:var(--border-soft);color:var(--text)}
+.app .ibtn.sm{width:28px;height:28px}
+.app .ibtn.on{background:var(--accent-soft);color:var(--accent)}
+.app .ibtn.spinning svg{animation:spin .8s linear infinite}
+.app .btn:focus-visible,.app .ibtn:focus-visible,.app .tab:focus-visible,.app .nav:focus-visible,.app .row:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* 徽标 */
+.app .badge{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:11px;line-height:1;white-space:nowrap;color:var(--t);background:color-mix(in srgb,var(--t) 12%,transparent);border:1px solid color-mix(in srgb,var(--t) 28%,transparent)}
+.app .badge .dot{background:var(--t)}
+.app .badge.success{--t:var(--success)}
+.app .badge.warning{--t:var(--warning)}
+.app .badge.danger{--t:var(--danger)}
+.app .badge.info{--t:var(--info)}
+.app .badge.neutral{--t:var(--text-3)}
+
+/* 主体三栏 */
+.body{flex:1;min-height:0;display:flex}
+.side{width:216px;flex:none;background:var(--sidebar);border-right:1px solid var(--border-soft);display:flex;flex-direction:column;padding:10px;gap:2px;min-height:0}
+.side-h{font-size:11px;font-weight:600;color:var(--text-3);padding:8px 8px 4px;letter-spacing:.03em}
+.app .nav{height:34px;flex:none;display:flex;align-items:center;gap:9px;padding:0 9px;border-radius:7px;color:var(--text-2);cursor:pointer;border:1px solid transparent;background:none;width:100%;text-align:left;font-size:12px}
+.app .nav:hover{background:var(--panel-hover)}
+.app .nav.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--text);font-weight:500}
+.app .nav .cnt{margin-left:auto;font:11px var(--mono);color:var(--text-3)}
+.app .nav.on .cnt{color:var(--accent)}
+.app .env{height:46px;flex:none;display:flex;align-items:center;gap:9px;padding:0 9px;border-radius:7px;cursor:pointer;border:1px solid transparent;background:none;width:100%;text-align:left}
+.app .env:hover{background:var(--panel-hover)}
+.app .env.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 22%,transparent)}
+.app .env .tx{min-width:0;flex:1}
+.app .env .nm{display:block;font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app .env .sub{display:block;font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app .tile{width:32px;height:32px;flex:none;border-radius:var(--r);display:grid;place-items:center;background:color-mix(in srgb,var(--k) 12%,transparent);color:var(--k)}
+.app .tile.lg{width:40px;height:40px;border-radius:10px}
+.app .tile.sm{width:26px;height:26px;border-radius:7px}
+.disc{margin-top:auto;flex:none;border:1px solid var(--border-soft);border-radius:9px;padding:10px;background:var(--panel);display:flex;flex-direction:column;gap:5px}
+.disc .r1{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2)}
+.disc .r2{font-size:11px;color:var(--text-3)}
+.app .link{border:0;background:none;padding:0;color:var(--accent);font:12px var(--font);cursor:pointer;text-align:left}
+.app .link:hover{text-decoration:underline}
+.bar{height:3px;border-radius:2px;background:var(--border-soft);overflow:hidden}
+.bar i{display:block;height:100%;width:40%;background:var(--accent);border-radius:2px;animation:bar 1.1s ease-in-out infinite}
+@keyframes bar{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.banner{flex:none;display:flex;align-items:center;gap:10px;padding:8px 16px;background:color-mix(in srgb,var(--danger) 12%,var(--bg));border-bottom:1px solid color-mix(in srgb,var(--danger) 30%,transparent);font-size:12px}
+.banner svg{color:var(--danger)}
+.banner b{font-weight:600}
+.banner span{color:var(--text-2)}
+.strip{height:44px;flex:none;display:flex;align-items:center;gap:12px;padding:0 16px}
+.strip h2{font-size:18px;font-weight:600;margin:0;color:var(--text);white-space:nowrap}
+.strip .sum{color:var(--text-3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panes{flex:1;min-height:0;display:flex;gap:12px;padding:0 16px 12px}
+.panes.dim{opacity:.5;pointer-events:none}
+
+/* 服务列表 */
+.list{width:320px;flex:none;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--r-lg);overflow:hidden;min-height:0}
+.list-h{height:44px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px 0 14px;border-bottom:1px solid var(--border-soft)}
+.list-h .t{font-size:13px;font-weight:600}
+.list-h .n{font-size:11px;color:var(--text-3)}
+.batchbar{flex:none;display:flex;align-items:center;gap:6px;padding:7px 8px 7px 14px;background:var(--accent-soft);border-bottom:1px solid color-mix(in srgb,var(--accent) 22%,transparent)}
+.batchbar .cnt{font-size:12px;font-weight:500;color:var(--text)}
+.list-body{flex:1;min-height:0;overflow-y:auto;padding:6px}
+.grp{height:28px;display:flex;align-items:center;gap:6px;padding:0 8px;font-size:11px;font-weight:600;color:var(--text-3)}
+.grp .n{margin-left:auto;font:11px var(--mono);font-weight:400}
+.app .row{position:relative;height:56px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:var(--r);cursor:pointer;border:1px solid transparent;outline-offset:-2px}
+.app .row:hover{background:var(--panel-hover)}
+.app .row.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 22%,transparent)}
+.app .row.on::before{content:"";position:absolute;left:-1px;top:14px;bottom:14px;width:3px;border-radius:2px;background:var(--accent)}
+.app .row .tx{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.app .row .nm{font-size:13px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app .row .sub{font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app .row .meta{margin-left:auto;flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.app .row .res{display:flex;align-items:center;gap:6px;font:11px var(--mono);color:var(--text-3);white-space:nowrap}
+.app .hl{font-family:var(--font);color:var(--t)}
+.app .hl.success{--t:var(--success)}
+.app .hl.danger{--t:var(--danger)}
+.app .hl.info{--t:var(--info)}
+.app .row .qa{position:absolute;right:8px;top:12px;display:none;gap:3px;background:var(--panel-raised);border:1px solid var(--border);border-radius:9px;padding:3px;box-shadow:var(--shadow)}
+.app .row:hover .qa,.app .row:focus-within .qa{display:flex}
+.app .row:hover .meta{visibility:hidden}
+.app .row.busy .qa{display:none}
+.app .cb{width:16px;height:16px;flex:none;border-radius:5px;border:1.5px solid var(--border-strong);display:grid;place-items:center;color:var(--btn-fg)}
+.app .cb.on{background:var(--btn-bg);border-color:var(--btn-bg)}
+.app .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:28px 16px;text-align:center;color:var(--text-3)}
+.app .empty svg{color:var(--text-3);margin-bottom:2px}
+.app .empty b{font-size:13px;font-weight:500;color:var(--text-2)}
+.app .empty span{font-size:12px;max-width:240px}
+.app .empty.tall{height:100%}
+
+/* 详情 */
+.detail{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--border-soft);border-radius:var(--r-lg);overflow:hidden;min-height:0}
+.dh{min-height:64px;flex:none;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-bottom:1px solid var(--border-soft)}
+.dh .tx{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.dh .ttl{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dh .sub{font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dh .badges{display:flex;gap:6px;flex:none}
+.dh .acts{display:flex;align-items:center;gap:6px;flex:none}
+.tabs{height:40px;flex:none;display:flex;align-items:center;gap:2px;padding:0 10px 0 8px;border-bottom:1px solid var(--border-soft)}
+.app .tab{position:relative;height:40px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-3);cursor:pointer;border:0;background:none}
+.app .tab:hover{color:var(--text-2)}
+.app .tab.on{color:var(--text);font-weight:500}
+.app .tab.on::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;background:var(--accent);border-radius:2px 2px 0 0}
+.app .tab .dirty{width:6px;height:6px;border-radius:50%;background:var(--warning);display:none}
+.app .tab .dirty.show{display:inline-block}
+.pane{flex:1;min-height:0;overflow-y:auto;padding:14px 16px}
+.pane.logs-pane{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.mat .app.mini{border:0;padding:8px;background:var(--panel);border-radius:8px}
+.app .btn:not(.primary).force-hover{background:var(--panel-hover);border-color:var(--border-strong)}
+.app .btn.primary.force-hover{filter:brightness(1.08)}
+.app .btn.ghost.force-hover{background:var(--panel-hover);color:var(--text)}
+.app .btn.danger.force-hover{background:color-mix(in srgb,var(--danger) 12%,transparent)}
+.app .btn.force-active{transform:translateY(1px);filter:brightness(.92)}
+.app .btn.ghost.force-active{background:var(--panel-hover)}
+.ov{display:flex;flex-direction:column;gap:12px}
+.ov .cols{display:grid;grid-template-columns:1.15fr 1fr;gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--border-soft);border-radius:10px;background:var(--panel-raised);overflow:hidden}
+.kpi{padding:12px 14px;border-left:1px solid var(--border-soft);min-width:0}
+.kpi:first-child{border-left:0}
+.kpi .l{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-2)}
+.kpi .v{margin-top:6px;font:600 22px/1.2 var(--font);color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi .v small{font-size:11px;font-weight:400;color:var(--text-3);margin-left:4px}
+.kpi .kcap{margin-top:8px;font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spark{margin-top:8px;height:28px;display:flex;align-items:flex-end;gap:2px}
+.spark i{flex:1;max-width:9px;min-width:2px;border-radius:2px;background:color-mix(in srgb,var(--accent) 42%,transparent)}
+.app .card{border:1px solid var(--border-soft);border-radius:10px;background:var(--panel-raised);padding:12px 14px;min-width:0}
+.app .card h4{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:6px}
+.app .card h4 .sp{flex:1}
+.app .kv{display:grid;grid-template-columns:72px 1fr;gap:7px 12px;font-size:12px;margin:0}
+.app .kv dt{color:var(--text-3)}
+.app .kv dd{margin:0;color:var(--text-2);min-width:0;overflow-wrap:anywhere}
+.hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.hist li{display:flex;gap:8px;align-items:flex-start;font-size:12px}
+.hist .tm{font:11px var(--mono);color:var(--text-3);flex:none;width:50px;padding-top:1px}
+.hist .ic{flex:none;padding-top:1px}
+.hist .ok{color:var(--success)}
+.hist .no{color:var(--danger)}
+.hist .msg{color:var(--text-2);min-width:0}
+.mini-logs{font:12px/1.6 var(--mono);color:var(--log-text);background:var(--log-bg);border:1px solid var(--border-soft);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.mini-logs .ln{display:flex;gap:8px;white-space:nowrap;overflow:hidden}
+.mini-logs .tm{color:var(--text-3);flex:none}
+.mini-logs .lv{flex:none;width:28px;font-family:var(--font);font-size:11px}
+
+/* 表单 */
+.form{display:flex;flex-direction:column;gap:12px;max-width:880px;padding-bottom:4px}
+.app .card.form-card{padding:14px}
+.form fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:12px}
+.form fieldset:disabled .card{opacity:.6}
+.app .card.notice{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--warning) 10%,var(--panel-raised));border-color:color-mix(in srgb,var(--warning) 30%,transparent)}
+.app .card.notice svg{color:var(--warning);flex:none}
+.app .card.notice .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.app .card.notice b{font-size:12px;font-weight:600;color:var(--text)}
+.app .card.notice span{font-size:12px;color:var(--text-2)}
+.frow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.frow.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.frow+.frow{margin-top:12px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field>label{font-size:11px;color:var(--text-2)}
+.field .hint{font-size:11px;color:var(--text-3)}
+.field .err{font-size:11px;color:var(--danger);display:none}
+.field.invalid .err{display:block}
+.field.invalid .input{border-color:var(--danger)}
+.app .input,.app select.input{height:32px;width:100%;padding:0 10px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface);color:var(--text);font:12px var(--font);outline:0;min-width:0}
+.app .input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.app .input:disabled{opacity:.55;cursor:default}
+.app .input.mono{font-family:var(--mono)}
+.app .input.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.app .seg{display:inline-flex;padding:2px;border-radius:var(--r);background:var(--surface);border:1px solid var(--border);align-self:flex-start}
+.app .seg button{height:26px;padding:0 11px;border:0;background:none;border-radius:6px;font:12px var(--font);color:var(--text-3);cursor:pointer}
+.app .seg button:hover{color:var(--text-2)}
+.app .seg button.on{background:var(--panel-raised);color:var(--text);box-shadow:0 0 0 1px var(--border-strong) inset;font-weight:500}
+.app .switch{width:34px;height:20px;border-radius:999px;background:var(--border-strong);position:relative;border:0;cursor:pointer;flex:none;transition:background .15s}
+.app .switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.app .switch.on{background:var(--accent-strong)}
+.app .switch.on::after{transform:translateX(14px)}
+.inline{display:flex;align-items:center;gap:10px;min-height:32px}
+.editor{display:flex;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);overflow:hidden;font:12px/1.65 var(--mono)}
+.editor:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.editor .ln{padding:8px 8px 8px 10px;min-width:34px;text-align:right;color:var(--text-3);background:var(--panel-raised);user-select:none;white-space:pre}
+.editor textarea{flex:1;min-width:0;height:168px;padding:8px 10px;border:0;outline:0;resize:none;background:none;color:var(--log-text);font:inherit;white-space:pre;overflow:auto}
+.app .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.app .chip{height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text-2);font:11px var(--font);display:inline-flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.app .chip:hover{border-color:var(--border-strong);color:var(--text)}
+.app .chip.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 30%,transparent);color:var(--text)}
+.app .chip .n{font:11px var(--mono);color:var(--text-3)}
+.app .chip.tag{cursor:default;background:var(--panel-raised)}
+.app .chip.tag button{border:0;background:none;color:var(--text-3);cursor:pointer;padding:0;display:grid;place-items:center}
+.app .chip.tag button:hover{color:var(--danger)}
+.envrow{display:grid;grid-template-columns:1fr 1.4fr 28px;gap:8px;align-items:center}
+.envrow+.envrow{margin-top:8px}
+.savebar{position:sticky;bottom:-14px;margin:4px -16px -14px;padding:10px 16px;background:var(--panel-raised);border-top:1px solid var(--border-soft);display:flex;align-items:center;gap:10px;z-index:2}
+.savebar .st{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-3)}
+.savebar .st.dirty{color:var(--warning)}
+.savebar .st.dirty i{background:var(--warning)}
+
+/* 日志 */
+.logbar{flex:none;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border-soft)}
+.lrow{display:flex;align-items:center;gap:8px}
+.logs{flex:1;min-height:0;overflow:auto;background:var(--log-bg);font:12px/1.6 var(--mono);padding:6px 0}
+.ln-row{display:flex;gap:10px;padding:0 12px}
+.ln-row:hover{background:var(--overlay)}
+.ln-row .n{width:30px;text-align:right;color:var(--text-3);flex:none;user-select:none}
+.ln-row .tm{color:var(--text-3);flex:none}
+.ln-row .lv{width:28px;flex:none;font-family:var(--font);font-size:11px;padding-top:1px}
+.ln-row .msg{flex:1;min-width:0;white-space:pre;color:var(--log-text)}
+.logs.wrap .msg{white-space:pre-wrap;word-break:break-all}
+.logs mark{background:color-mix(in srgb,var(--warning) 38%,transparent);color:inherit;border-radius:2px;padding:0 1px}
+.foot{flex:none;height:26px;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--panel-raised);border-top:1px solid var(--border-soft);font-size:11px;color:var(--text-3)}
+
+/* 浮层 */
+.catcher{position:absolute;inset:0;z-index:20}
+.menu{position:absolute;z-index:25;min-width:176px;padding:5px;background:var(--panel);border:1px solid var(--border);border-radius:9px;box-shadow:var(--shadow)}
+.menu .mt{padding:6px 9px 4px;font-size:11px;color:var(--text-3)}
+.menu button{display:flex;width:100%;height:30px;align-items:center;gap:8px;padding:0 9px;border:0;background:none;border-radius:6px;color:var(--text-2);font:12px var(--font);cursor:pointer;text-align:left;white-space:nowrap}
+.menu button:hover{background:var(--panel-hover);color:var(--text)}
+.menu button.danger{color:var(--danger)}
+.menu button kbd{margin-left:auto;font:10px var(--mono);color:var(--text-3);border:1px solid var(--border);border-radius:4px;padding:0 4px;background:none;box-shadow:none}
+.menu .sep{height:1px;margin:4px 2px;background:var(--border-soft)}
+.mask{position:absolute;inset:0;background:rgba(6,10,16,.56);display:grid;place-items:center;z-index:40;animation:toastIn .15s ease-out}
+.dialog{width:520px;max-width:calc(100% - 48px);background:var(--panel);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:18px;display:flex;flex-direction:column;gap:12px}
+.dialog .hd{display:flex;align-items:flex-start;gap:10px}
+.dialog .hd svg{flex:none;margin-top:1px}
+.dialog h3{margin:0;font-size:15px;font-weight:600;color:var(--text)}
+.dialog .msg{font-size:12px;color:var(--text-2);margin:2px 0 0}
+.dialog pre{margin:0;padding:10px 12px;border-radius:var(--r);background:var(--log-bg);border:1px solid var(--border-soft);font:12px/1.6 var(--mono);color:var(--log-text);white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto}
+.dialog .tip{font-size:12px;color:var(--text-2);display:flex;gap:8px;align-items:flex-start}
+.dialog .tip svg{color:var(--info);flex:none;margin-top:1px}
+.dialog .ft{display:flex;justify-content:flex-end;gap:8px}
+.reslist{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}
+.reslist .it{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--r);background:var(--panel-raised);border:1px solid var(--border-soft);font-size:12px}
+.reslist .it .nm{font-weight:500;color:var(--text)}
+.reslist .it .ms{color:var(--text-3);margin-left:auto;font-size:11px}
+.toasts{position:absolute;right:16px;bottom:42px;display:flex;flex-direction:column;gap:8px;width:360px;z-index:30;pointer-events:none}
+.app .toast{pointer-events:auto;display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--panel-raised);border:1px solid color-mix(in srgb,var(--t) 38%,transparent);box-shadow:var(--shadow);animation:toastIn .18s ease-out}
+.app .toast svg{color:var(--t);flex:none;margin-top:1px}
+.app .toast .tt{font-size:12px;font-weight:500;color:var(--text)}
+.app .toast .td{font-size:11px;color:var(--text-3);margin-top:2px}
+.app .toast .ta{border:0;background:none;color:var(--accent);font:12px var(--font);cursor:pointer;padding:0;margin-top:4px}
+.app .toast .ta:hover{text-decoration:underline}
+.app .toast .tx{flex:1;min-width:0}
+.app .toast .x{border:0;background:none;color:var(--text-3);cursor:pointer;padding:0;display:grid;place-items:center;width:20px;height:20px;border-radius:5px}
+.app .toast .x:hover{background:var(--panel-hover);color:var(--text)}
+.app .toast.success{--t:var(--success)}
+.app .toast.error{--t:var(--danger)}
+.app .toast.info{--t:var(--info)}
+
+/* 骨架屏 */
+.sk{border-radius:6px;background:linear-gradient(90deg,var(--sk1) 25%,var(--sk2) 37%,var(--sk1) 63%);background-size:400% 100%;animation:sk 1.4s ease infinite}
+
+/* 状态栏 */
+.status{height:26px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--surface);border-top:1px solid var(--border);font-size:11px;color:var(--text-3);white-space:nowrap}
+.status .sep{width:1px;height:12px;background:var(--border)}
+
+/* 紧凑模式（1024） */
+.win.compact .side{width:184px}
+.win.compact .list{width:284px}
+.win.compact .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.win.compact .kpi:nth-child(3){border-left:0}
+.win.compact .kpi:nth-child(n+3){border-top:1px solid var(--border-soft)}
+.win.compact .ov .cols{grid-template-columns:1fr}
+.win.compact #searchBox{width:240px}
+.win.compact .hide-compact{display:none}
+.win.compact .app .search .kbd{display:none}
+.win.compact .frow.three{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* 说明区里的“改前”示意：模拟 Fluent 标准控件 */
+.app .fbtn{height:32px;padding:0 12px;border-radius:4px;border:1px solid var(--f-bd);background:var(--f-bg);color:var(--text);font:400 12px var(--font)}
+.app .fbtn.pri{background:var(--accent-strong);border-color:transparent;color:#fff}
+.app .fin{height:32px;padding:0 10px;border-radius:4px;border:1px solid var(--f-bd);background:var(--f-bg);color:var(--text-3);font:12px var(--font);display:flex;align-items:center;width:100%}
+.app .oldrow{height:62px;display:flex;align-items:center;gap:8px;padding:0 10px}
+.app .oldrow .tx{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
+.app .oldrow .nm{font-size:12px;font-weight:500;color:var(--text)}
+.app .oldrow .sub{font-size:11px;color:var(--text-3)}
+.app .oldrow .st{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-2)}
+.stack{display:flex;flex-direction:column;gap:8px}
+.hstack{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.muted{color:var(--text-3);font-size:11px}
+.mini .status{height:24px;border:1px solid var(--border-soft);border-radius:6px;background:var(--panel-raised);border-top:1px solid var(--border-soft)}
+.mini .toast{box-shadow:none}
+.mat{display:grid;grid-template-columns:92px repeat(5,minmax(0,1fr));gap:8px;align-items:center;font-size:11px;color:var(--ink-3)}
+.mat .h{font-weight:600;text-align:center}
+.mat .r{font-weight:600;color:var(--ink-2)}
+.mat .c{display:flex;justify-content:center}
+.mat .app{min-height:0}
+.mat .app .btn{width:100%}
+
+@media (max-width:900px){
+  .wrap{padding:0 18px}
+  h1{font-size:26px}
+  .grid2,.ba,.scope{grid-template-columns:1fr}
+  .hero{padding:36px 0 18px}
+  .ctl .tip{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="tile" x1="64" y1="48" x2="448" y2="464" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#18334D"/><stop offset="1" stop-color="#070D16"/>
+    </linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#086DA9"/>
+    </marker>
+    <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#7c7a72"/>
+    </marker>
+  </defs>
+</svg>
+
+<header class="wrap hero">
+  <div class="eyebrow">SERVERON · GUI 改版设计稿</div>
+  <h1>工作台改版：信息更密，操作更快，反馈更明确</h1>
+  <p class="lead">保留现有三栏结构，重做三件事：把 33 处标准控件统一到一套设计 token；让每一次启动、停止、保存都有即时反馈；把列表、键盘和批量操作补齐到日常可用的效率。</p>
+  <div class="meta">
+    <span><b>范围</b>主窗口（托盘菜单沿用现有结构）</span>
+    <span><b>平台</b>Windows 11 · Slint 1.18.1</span>
+    <span><b>约束</b>只用纯色、1px 边框、圆角、阴影、Path 图标和 120–180ms 动画</span>
+  </div>
+  <nav class="jump">
+    <a href="#mock">交互视觉稿</a><a href="#changes">改动要点</a><a href="#tokens">设计规范</a><a href="#ix">交互规范</a><a href="#plan">落地顺序</a>
+  </nav>
+</header>
+
+<section id="mock">
+  <div class="stage">
+    <div class="ctl">
+      <span class="ctl-title">交互视觉稿</span>
+      <span class="grp">主题 <span class="segp" id="ctlTheme"><button data-theme="dark" class="on">深色</button><button data-theme="light">浅色</button></span></span>
+      <span class="grp">状态 <span class="segp" id="ctlMode"><button data-mode="normal" class="on">正常</button><button data-mode="batch">批量选择</button><button data-mode="offline">断线重连</button><button data-mode="loading">首次加载</button><button data-mode="error">失败详情</button></span></span>
+      <span class="grp">窗口 <span class="segp" id="ctlWidth"><button data-w="1280" class="on">1280</button><button data-w="1024">1024</button><button data-w="fit">适应宽度</button></span></span>
+      <span class="tip">可点击、可输入；对失败的 shop-api-1 点“启动服务”看失败详情</span>
+    </div>
+    <div class="win-wrap" id="winWrap">
+    <div class="win" id="win">
+      <div class="app" id="app" data-theme="dark">
+        <div class="cap">
+          <span id="logoCap"></span><span class="ttl">ServerOn · 本地服务管理器</span>
+          <span class="wbtn"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5 H10" stroke="currentColor" stroke-width="1"/></svg></span>
+          <span class="wbtn"><svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1"/></svg></span>
+          <span class="wbtn x"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 0 L10 10 M10 0 L0 10" stroke="currentColor" stroke-width="1"/></svg></span>
+        </div>
+        <div class="hdr">
+          <span class="brand"><span id="logoHdr"></span>ServerOn</span>
+          <span id="conn"></span>
+          <label class="search" id="searchBox"><span id="searchIcon"></span><input id="searchInput" placeholder="搜索服务、容器、端口或镜像" autocomplete="off" spellcheck="false"><span class="kbd">Ctrl F</span></label>
+          <span class="sp"></span>
+          <button class="ibtn" id="btnRefresh" data-act="refresh" title="刷新自动发现（F5）"></button>
+          <button class="ibtn" id="btnTheme" data-act="theme" title="切换深色 / 浅色"></button>
+          <button class="ibtn" data-act="settings" title="设置"></button>
+          <button class="btn primary" data-act="create"><span id="plusIcon"></span>新建服务</button>
+        </div>
+        <div class="body">
+          <aside class="side" id="side"></aside>
+          <main class="main">
+            <div id="banner"></div>
+            <div class="strip" id="strip"></div>
+            <div class="panes" id="panes">
+              <section class="list" id="list"></section>
+              <section class="detail" id="detail"></section>
+            </div>
+          </main>
+        </div>
+        <div class="status" id="status"></div>
+        <div id="overlays"></div>
+        <div class="toasts" id="toasts"></div>
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<section id="changes">
+  <div class="wrap">
+    <h2>改动要点</h2>
+    <p class="sec-lead">六处改动都对应一个现在能复现的问题。左侧是现状，右侧是改后的样子；两侧用的是同一套组件样式，所以右侧的观感就是应用里的实际效果。</p>
+    <div class="grid2">
+
+      <article class="note">
+        <h3>1 · 操作反馈：点击后立刻有反应</h3>
+        <p>现在点击启动后，要等 daemon 返回并重新拉取快照，底栏才出现一行“启动完成”或“启动失败”，期间界面没有任何变化。改后点击即进入“启动中”并禁用冲突操作，完成或失败用 Toast 给出，失败弹出可复制的详情和处理建议。daemon 已有 <code>active_operation</code> 字段和 <code>OperationCompleted</code> 事件，GUI 侧接上即可。</p>
+        <div class="ba">
+          <div><span class="tag">现在</span><div class="app mini" data-theme="dark" id="mini1a"></div></div>
+          <div><span class="tag new">改后</span><div class="app mini" data-theme="dark" id="mini1b"></div></div>
+        </div>
+      </article>
+
+      <article class="note">
+        <h3>2 · 列表：行高更矮，信息更多</h3>
+        <p>现在每行 62px，只有状态点和文字。改后 56px：状态徽标、健康、端口或 CPU · 内存，按运行环境分组，悬停出现快捷操作；底层换成 <code>ListView</code>，容器多时只实例化可见行。</p>
+        <div class="ba">
+          <div><span class="tag">现在</span><div class="app mini" data-theme="dark" id="mini2a"></div></div>
+          <div><span class="tag new">改后</span><div class="app mini" data-theme="dark" id="mini2b"></div></div>
+        </div>
+      </article>
+
+      <article class="note">
+        <h3>3 · 控件：33 处标准控件统一到一套 token</h3>
+        <p>现在 Fluent 标准控件和自定义控件混用，圆角、边框和 hover 色都不一致，主题 token 也管不到标准控件。改后 Button、Input、Select、Segmented、Switch、Checkbox 全部自定义，统一 32px 高度、8px 圆角和同一套 focus 环；深色主题主按钮改为亮底深字，保证对比度。</p>
+        <div class="ba">
+          <div><span class="tag">现在</span><div class="app mini" data-theme="dark" id="mini3a"></div></div>
+          <div><span class="tag new">改后</span><div class="app mini" data-theme="dark" id="mini3b"></div></div>
+        </div>
+      </article>
+
+      <article class="note">
+        <h3>4 · 配置表单：选择代替手输，字段级校验</h3>
+        <p>健康检查类型和 WSL 发行版现在是自由文本。改后用分段控制和下拉（选项来自自动发现），环境变量改成键值行，补上重启策略、分组、启用、依赖，以及删除和复制。</p>
+        <div class="ba">
+          <div><span class="tag">现在</span><div class="app mini" data-theme="dark" id="mini4a"></div></div>
+          <div><span class="tag new">改后</span><div class="app mini" data-theme="dark" id="mini4b"></div></div>
+        </div>
+      </article>
+
+      <article class="note">
+        <h3>5 · 键盘与批量：Esc 之外补齐常用操作</h3>
+        <p>现在全局只有 Esc。改后列表支持 ↑ ↓ 和 Enter，Ctrl+F 搜索，Ctrl+1 / 2 / 3 切标签，Ctrl+S 保存，F5 刷新；多选后可批量启动、停止、重启，结果逐项列出。批量由 GUI 逐条下发，daemon 已按服务串行化。</p>
+        <div class="ba">
+          <div><span class="tag">现在</span><div class="app mini" data-theme="dark" id="mini5a"></div></div>
+          <div><span class="tag new">改后</span><div class="app mini" data-theme="dark" id="mini5b"></div></div>
+        </div>
+      </article>
+
+      <article class="note">
+        <h3>6 · 日志：行号、高亮、换行、复制、导出</h3>
+        <p>日志区现在只有筛选和跟随。改后加行号、搜索高亮、换行开关、复制和导出；暂停跟随时显示新增条数。跟随逻辑基于 <code>ListView</code> 的滚动位置，不再写死 <code>content-y</code>。</p>
+        <div class="ba">
+          <div><span class="tag">现在</span><div class="app mini" data-theme="dark" id="mini6a"></div></div>
+          <div><span class="tag new">改后</span><div class="app mini" data-theme="dark" id="mini6b"></div></div>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<section id="tokens">
+  <div class="wrap">
+    <h2>设计规范</h2>
+    <p class="sec-lead">token 沿用现有 <code>theme.slint</code> 的命名和数值，只补三样：状态徽标的色调、主按钮前景色、浮层阴影。</p>
+    <div class="grid2">
+
+      <article class="note wide">
+        <h3>色彩</h3>
+        <p>状态色收敛为五种：成功、警告、危险、信息、中性。violet 和 teal 只用于运行时类型标识，不再承担状态含义。</p>
+        <table>
+          <thead><tr><th>token</th><th>用途</th><th>深色</th><th>浅色</th></tr></thead>
+          <tbody>
+            <tr><td class="num">bg</td><td>工作区背景</td><td class="num"><span class="sw" style="background:#0D131A"></span>#0D131A</td><td class="num"><span class="sw" style="background:#EDF2F7"></span>#EDF2F7</td></tr>
+            <tr><td class="num">surface</td><td>顶栏、状态栏</td><td class="num"><span class="sw" style="background:#111922"></span>#111922</td><td class="num"><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td></tr>
+            <tr><td class="num">panel-raised</td><td>卡片、内嵌控件</td><td class="num"><span class="sw" style="background:#1A242F"></span>#1A242F</td><td class="num"><span class="sw" style="background:#F7F9FC"></span>#F7F9FC</td></tr>
+            <tr><td class="num">border</td><td>分隔线、控件边框</td><td class="num"><span class="sw" style="background:#293642"></span>#293642</td><td class="num"><span class="sw" style="background:#D7E1EA"></span>#D7E1EA</td></tr>
+            <tr><td class="num">text</td><td>主文字</td><td class="num"><span class="sw" style="background:#EDF4FA"></span>#EDF4FA</td><td class="num"><span class="sw" style="background:#182432"></span>#182432</td></tr>
+            <tr><td class="num">text-secondary</td><td>次要文字</td><td class="num"><span class="sw" style="background:#B4C3D3"></span>#B4C3D3</td><td class="num"><span class="sw" style="background:#465A6E"></span>#465A6E</td></tr>
+            <tr><td class="num">accent</td><td>选中、链接、focus 环</td><td class="num"><span class="sw" style="background:#60CDFF"></span>#60CDFF</td><td class="num"><span class="sw" style="background:#086DA9"></span>#086DA9</td></tr>
+            <tr><td class="num">success</td><td>运行中、健康</td><td class="num"><span class="sw" style="background:#54DCA0"></span>#54DCA0</td><td class="num"><span class="sw" style="background:#0B7050"></span>#0B7050</td></tr>
+            <tr><td class="num">warning</td><td>停止中、降级、脏标记</td><td class="num"><span class="sw" style="background:#F3C76F"></span>#F3C76F</td><td class="num"><span class="sw" style="background:#875200"></span>#875200</td></tr>
+            <tr><td class="num">danger</td><td>失败、异常、断线</td><td class="num"><span class="sw" style="background:#FF8B9C"></span>#FF8B9C</td><td class="num"><span class="sw" style="background:#B32E45"></span>#B32E45</td></tr>
+            <tr><td class="num">info</td><td>启动中、检查中、系统日志</td><td class="num"><span class="sw" style="background:#82C5FF"></span>#82C5FF</td><td class="num"><span class="sw" style="background:#185F9E"></span>#185F9E</td></tr>
+            <tr><td class="num">kind-wsl</td><td>WSL 类型图标</td><td class="num"><span class="sw" style="background:#C4B5FD"></span>#C4B5FD</td><td class="num"><span class="sw" style="background:#674CA5"></span>#674CA5</td></tr>
+            <tr><td class="num">kind-container</td><td>容器类型图标</td><td class="num"><span class="sw" style="background:#5EEAD4"></span>#5EEAD4</td><td class="num"><span class="sw" style="background:#08736B"></span>#08736B</td></tr>
+          </tbody>
+        </table>
+      </article>
+
+      <article class="note">
+        <h3>尺寸</h3>
+        <table>
+          <tbody>
+            <tr><td>字号</td><td class="num">11 / 12 / 13 / 16 / 20 px</td></tr>
+            <tr><td>控件高度</td><td class="num">28（紧凑）/ 32（默认）/ 36</td></tr>
+            <tr><td>圆角</td><td class="num">6（徽标）/ 8（控件）/ 12（面板）</td></tr>
+            <tr><td>间距</td><td class="num">4 / 8 / 12 / 16 / 20 / 24</td></tr>
+            <tr><td>列表行高</td><td class="num">56 px</td></tr>
+            <tr><td>侧栏 / 列表宽</td><td class="num">216 / 320（紧凑 184 / 284）</td></tr>
+            <tr><td>动效</td><td class="num">hover 120 ms，面板与浮层 180 ms</td></tr>
+          </tbody>
+        </table>
+      </article>
+
+      <article class="note">
+        <h3>列表行的信息优先级</h3>
+        <p>一行里只放三组信息，按重要性从左到右：名称和来源（是什么）、状态徽标（现在怎么样）、资源或失败原因（为什么值得看）。健康状态只在配置了健康检查时出现，避免和运行状态重复。</p>
+        <p>进行中状态用旋转图标替换状态点，行的快捷操作同时隐藏，防止重复点击。</p>
+      </article>
+
+      <article class="note wide">
+        <h3>按钮状态</h3>
+        <p>所有按钮共用同一套状态：默认、悬停、按下、禁用、进行中。进行中状态保留按钮宽度，只把文字换成“动作中…”，避免布局跳动。</p>
+        <div class="mat" id="matrix"></div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<section id="ix">
+  <div class="wrap">
+    <h2>交互规范</h2>
+    <p class="sec-lead">目标是让常用操作不离开键盘，并让每个操作的结果都能在当前视线范围内看到。</p>
+    <div class="grid2">
+
+      <article class="note">
+        <h3>快捷键</h3>
+        <table>
+          <tbody>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>F</kbd></td><td>聚焦搜索</td></tr>
+            <tr><td><kbd>F5</kbd></td><td>刷新自动发现</td></tr>
+            <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>切换选中服务，列表滚动到选中项</td></tr>
+            <tr><td><kbd>Enter</kbd></td><td>把焦点移到详情面板</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>概览 / 配置 / 日志</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>保存配置</td></tr>
+            <tr><td><kbd>Ctrl</kbd> + <kbd>N</kbd></td><td>新建服务</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>关闭浮层，清空搜索</td></tr>
+            <tr><td><kbd>空格</kbd></td><td>批量模式下切换选中</td></tr>
+          </tbody>
+        </table>
+      </article>
+
+      <article class="note">
+        <h3>批量操作</h3>
+        <p>批量任务不共用一个结果：每一项单独显示成功或失败，失败项保留错误摘要；操作进行中时对应行显示进行中状态，其他操作按钮禁用。</p>
+        <div class="app mini" data-theme="dark" id="miniBatch" style="margin-top:10px"></div>
+      </article>
+
+      <article class="note wide">
+        <h3>一次启动操作的反馈时序</h3>
+        <p>GUI 不等 daemon 返回就先把按钮切到进行中状态，所以点击后界面立刻有变化；真正的结果由 daemon 事件决定，失败时给出完整错误而不是一行摘要。</p>
+        <svg class="seq" viewBox="0 0 880 336" role="img" aria-label="启动操作的反馈时序图">
+          <g font-size="12" fill="#3a4256">
+            <rect x="60" y="8" width="120" height="30" rx="8" fill="#fff" stroke="#e9e3d6"/>
+            <text x="120" y="28" text-anchor="middle">用户</text>
+            <rect x="380" y="8" width="120" height="30" rx="8" fill="#fff" stroke="#e9e3d6"/>
+            <text x="440" y="28" text-anchor="middle">GUI</text>
+            <rect x="700" y="8" width="120" height="30" rx="8" fill="#fff" stroke="#e9e3d6"/>
+            <text x="760" y="28" text-anchor="middle">守护进程</text>
+          </g>
+          <g stroke="#e9e3d6" stroke-dasharray="4 4" fill="none">
+            <path d="M120 38 V320"/><path d="M440 38 V320"/><path d="M760 38 V320"/>
+          </g>
+          <g font-size="12" fill="#3a4256">
+            <path d="M120 72 H432" stroke="#086DA9" marker-end="url(#arr)"/>
+            <text x="276" y="64" text-anchor="middle">点击“启动服务”</text>
+            <text x="100" y="76" text-anchor="end" fill="#7c7a72" font-size="11">0 ms</text>
+
+            <path d="M440 104 h44 v26 h-44" fill="none" stroke="#086DA9" marker-end="url(#arr)"/>
+            <text x="496" y="112">乐观状态：按钮变“启动中…”，禁用停止 / 重启</text>
+            <text x="100" y="120" text-anchor="end" fill="#7c7a72" font-size="11">0 ms</text>
+
+            <path d="M440 164 H752" stroke="#086DA9" marker-end="url(#arr)"/>
+            <text x="596" y="156" text-anchor="middle">StartService（Named Pipe）</text>
+            <text x="100" y="168" text-anchor="end" fill="#7c7a72" font-size="11">几毫秒</text>
+
+            <path d="M760 204 H448" stroke="#7c7a72" marker-end="url(#arr2)"/>
+            <text x="604" y="196" text-anchor="middle">ServiceUpdated(state = starting, active_operation)</text>
+            <text x="100" y="208" text-anchor="end" fill="#7c7a72" font-size="11">几十毫秒</text>
+
+            <path d="M760 248 H448" stroke="#7c7a72" marker-end="url(#arr2)"/>
+            <text x="604" y="240" text-anchor="middle">OperationCompleted(success, message)</text>
+            <text x="100" y="252" text-anchor="end" fill="#7c7a72" font-size="11">取决于服务</text>
+
+            <path d="M440 292 H128" stroke="#086DA9" marker-end="url(#arr)"/>
+            <text x="284" y="284" text-anchor="middle">成功：Toast“已启动”　失败：详情弹层（可复制）</text>
+            <text x="100" y="296" text-anchor="end" fill="#7c7a72" font-size="11">即时</text>
+          </g>
+        </svg>
+        <p class="cap-note">左侧一列是设计目标，不是实测值；结果事件何时到达取决于服务本身。</p>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<section id="plan">
+  <div class="wrap">
+    <h2>落地顺序</h2>
+    <p class="sec-lead">按依赖关系分四步，每一步都能单独编译运行和验收。</p>
+    <div class="grid2">
+      <article class="note">
+        <ol class="timeline">
+          <li>
+            <h4>1 · 清理与统一控件层</h4>
+            <p>删除未被引用的 <code>main.slint</code>；在 <code>components.slint</code> 增加 Button、Input、Select、Segmented、Switch、Checkbox、Badge、Spinner、Skeleton、Dialog；<code>theme.slint</code> 补状态徽标色、主按钮前景色、阴影和动效时长。</p>
+            <div class="files">ui/main.slint · ui/components.slint · ui/theme.slint</div>
+            <div class="ok">验收：主界面不再出现标准控件的 Button、LineEdit、SpinBox、Switch。</div>
+          </li>
+          <li>
+            <h4>2 · 操作反馈</h4>
+            <p>按钮进入进行中状态并禁用冲突操作；接上 Toast、<code>active_operation</code> 和 <code>OperationCompleted</code>；失败详情弹层支持复制。</p>
+            <div class="files">ui/app.slint · src/main.rs</div>
+            <div class="ok">验收：点击后 100 ms 内界面有变化；失败时能复制完整错误。</div>
+          </li>
+          <li>
+            <h4>3 · 列表效率</h4>
+            <p>ListView 虚拟化、分组、行内健康与资源、悬停快捷操作、键盘导航、右键菜单、多选批量。</p>
+            <div class="files">ui/app.slint · ui/components.slint · src/main.rs</div>
+            <div class="ok">验收：50 个容器时滚动流畅；批量结果逐项列出。</div>
+          </li>
+          <li>
+            <h4>4 · 表单、日志与边界状态</h4>
+            <p>分段与下拉、字段校验、删除与复制（<code>RemoveService</code> 已存在）、日志行号、高亮、换行、复制、导出、骨架屏、断线横幅、扫描进度。</p>
+            <div class="files">ui/app.slint · ui/components.slint · src/main.rs</div>
+            <div class="ok">验收：不再需要手输 none / http / tcp；断线时主区域有明确提示。</div>
+          </li>
+        </ol>
+      </article>
+      <article class="note">
+        <h3>范围外</h3>
+        <p>这一轮不做以下内容，避免设计稿承诺后端还没有的能力：</p>
+        <ul style="margin:6px 0 0;padding-left:18px;font-size:13px">
+          <li>主题色自定义和主题编辑器。</li>
+          <li>远程主机、集群或多 Docker Context 管理。</li>
+          <li>容器的创建、编排和配置编辑。</li>
+          <li>跨会话的操作历史：现在只有 daemon 事件，持久化历史需要 daemon 扩展；本轮在 GUI 内保留本次会话的操作记录。</li>
+          <li>依赖关系编辑的可视化连线图，先用列表加选择器。</li>
+        </ul>
+        <h3 style="margin-top:16px">已经具备的后端支持</h3>
+        <p>设计里的操作不需要改 daemon：<code>RemoveService</code>、<code>StartService</code>、<code>StopService</code>、<code>RestartService</code>、<code>RefreshDiscovery</code>、<code>GetMetrics</code> 都已存在；服务定义里已有 <code>group</code>、<code>enabled</code>、<code>restart_policy</code>、<code>depends_on</code>，只是 GUI 没有暴露。</p><p>有一条约束需要在界面上提前提示：daemon 在服务运行或操作进行中会拒绝修改和删除（<code>crates/daemon/src/manager.rs</code> 的 <code>upsert_service</code> 和 <code>remove_service</code>），不能让用户填完表单、点保存后才失败。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap">
+  <p>本页面是设计稿，不是应用的一部分。字体沿用应用本身的 Microsoft YaHei UI 与 Cascadia Mono，设计时只使用了 Slint 1.18 支持的效果：纯色、1px 边框、圆角、阴影、Path 图标和 120–180ms 动画，没有使用模糊和渐变；能否原样落地以实际编译为准。</p>
+  <p>视觉稿里的服务、日志和指标都是示例数据。</p>
+</div></footer>
+
+<script>
+(function(){
+'use strict';
+var $=function(s,r){return (r||document).querySelector(s);};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+
+/* ---------- 图标：沿用应用 AppIcon 的 16x16 Path 体系 ---------- */
+var ICONS={
+ grid:'M 2.5 2.5 L 6.5 2.5 L 6.5 6.5 L 2.5 6.5 Z M 9.5 2.5 L 13.5 2.5 L 13.5 6.5 L 9.5 6.5 Z M 2.5 9.5 L 6.5 9.5 L 6.5 13.5 L 2.5 13.5 Z M 9.5 9.5 L 13.5 9.5 L 13.5 13.5 L 9.5 13.5 Z',
+ play:'M 5 3 L 13 8 L 5 13 Z',stop:'M 4 4 L 12 4 L 12 12 L 4 12 Z',
+ windows:'M 2 3 L 7.3 3 L 7.3 7.3 L 2 7.3 Z M 8.7 3 L 14 3 L 14 7.3 L 8.7 7.3 Z M 2 8.7 L 7.3 8.7 L 7.3 14 L 2 14 Z M 8.7 8.7 L 14 8.7 L 14 14 L 8.7 14 Z',
+ container:'M 8 1.8 L 13.5 5 L 13.5 11 L 8 14.2 L 2.5 11 L 2.5 5 Z M 2.5 5 L 8 8.2 L 13.5 5 M 8 8.2 L 8 14.2 M 5.3 3.4 L 10.8 6.6',
+ terminal:'M 3 4 L 6.5 8 L 3 12 M 9 12 L 13 12',
+ warning:'M 8 2 L 14.5 13.5 L 1.5 13.5 Z M 8 6 L 8 9.5 M 8 12 L 8 12.1',
+ restart:'M 14 8 A 6 6 0 1 1 12.24 3.76 L 14 5.33 M 14 2 L 14 5.33 L 10.67 5.33',
+ sun:'M 11 8 A 3 3 0 1 1 10.99 8 M 8 1 L 8 3 M 8 13 L 8 15 M 1 8 L 3 8 M 13 8 L 15 8 M 3 3 L 4.4 4.4 M 11.6 11.6 L 13 13 M 3 13 L 4.4 11.6 M 11.6 4.4 L 13 3',
+ moon:'M 12.5 11.5 A 6 6 0 0 1 4.5 3.5 A 6.5 6.5 0 1 0 12.5 11.5 Z',
+ search:'M 7.5 2.5 A 5 5 0 1 0 7.5 12.5 A 5 5 0 1 0 7.5 2.5 M 11 11 L 14.5 14.5',
+ cpu:'M 5 5 L 11 5 L 11 11 L 5 11 Z M 7 1 L 7 3 M 9 1 L 9 3 M 7 13 L 7 15 M 9 13 L 9 15 M 1 7 L 3 7 M 1 9 L 3 9 M 13 7 L 15 7 M 13 9 L 15 9 M 3 3 L 13 3 L 13 13 L 3 13 Z',
+ memory:'M 3 4 L 13 4 L 13 12 L 3 12 Z M 5 6 L 5 10 M 8 6 L 8 10 M 11 6 L 11 10 M 2 6 L 3 6 M 2 10 L 3 10 M 13 6 L 14 6 M 13 10 L 14 10',
+ branch:'M 4 2.5 A 1.5 1.5 0 1 0 4 5.5 A 1.5 1.5 0 1 0 4 2.5 M 12 10.5 A 1.5 1.5 0 1 0 12 13.5 A 1.5 1.5 0 1 0 12 10.5 M 4 5.5 L 4 10.5 M 4 10.5 A 3.5 3.5 0 0 0 7.5 7 L 12 7 M 12 2.5 A 1.5 1.5 0 1 0 12 5.5 A 1.5 1.5 0 1 0 12 2.5',
+ close:'M 4 4 L 12 12 M 12 4 L 4 12',
+ plus:'M 8 3 L 8 13 M 3 8 L 13 8',
+ more:'M 4 8 L 4.01 8 M 8 8 L 8.01 8 M 12 8 L 12.01 8',
+ copy:'M 5.5 5.5 L 12.5 5.5 L 12.5 12.5 L 5.5 12.5 Z M 3.5 10.5 L 3.5 3.5 L 10.5 3.5',
+ download:'M 8 2.5 L 8 10.5 M 5 7.5 L 8 10.5 L 11 7.5 M 3 13 L 13 13',
+ wrap:'M 3 4 L 13 4 M 3 8 L 10 8 A 2.5 2.5 0 0 1 10 13 L 7 13 M 9.5 11.5 L 7 13 L 9.5 14.5',
+ check:'M 3 8.5 L 6.5 12 L 13 4.5',
+ chevronDown:'M 4 6 L 8 10 L 12 6',chevronRight:'M 6 4 L 10 8 L 6 12',
+ trash:'M 3 4.5 L 13 4.5 M 6 4.5 L 6 3 L 10 3 L 10 4.5 M 4.5 4.5 L 5 13.5 L 11 13.5 L 11.5 4.5',
+ external:'M 9 3 L 13 3 L 13 7 M 13 3 L 7.5 8.5 M 11 9 L 11 13 L 3 13 L 3 5 L 7 5',
+ clock:'M 8 2.5 A 5.5 5.5 0 1 0 8 13.5 A 5.5 5.5 0 1 0 8 2.5 M 8 5 L 8 8 L 10.5 9.5',
+ sliders:'M 3 5 L 13 5 M 3 11 L 13 11 M 6 3 L 6 7 M 10 9 L 10 13',
+ sort:'M 5 3 L 5 13 M 3 5 L 5 3 L 7 5 M 11 13 L 11 3 M 9 11 L 11 13 L 13 11',
+ activity:'M 2 8 L 5 8 L 7 3 L 9 13 L 11 8 L 14 8',
+ select:'M 3 4 L 3 4.01 M 3 8 L 3 8.01 M 3 12 L 3 12.01 M 6.5 4 L 13 4 M 6.5 8 L 13 8 M 6.5 12 L 13 12'
+};
+var FILLED={play:1,stop:1,windows:1,moon:1};
+function ic(n,size){
+  var d=ICONS[n]||ICONS.grid,f=FILLED[n];
+  return '<svg class="ic" width="'+(size||16)+'" height="'+(size||16)+'" viewBox="0 0 16 16" aria-hidden="true"><path d="'+d+'" fill="'+(f?'currentColor':'none')+'" stroke="'+(f?'none':'currentColor')+'" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+function logo(size){
+  return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 512 512" aria-hidden="true"><rect x="24" y="24" width="464" height="464" rx="112" fill="url(#tile)"/><g fill="none" stroke-width="68" stroke-linecap="round" stroke-linejoin="round"><path d="M372 148 C331 103 218 103 168 151 C126 191 137 238 193 260" stroke="#4CB8FF"/><path d="M205 267 C264 291 380 269 377 326" stroke="#B9A4FF"/><path d="M365 338 C348 387 260 405 177 365" stroke="#45D4C4"/></g></svg>';
+}
+
+/* ---------- 语义 ---------- */
+var ST={
+ running:{t:'success',label:'运行中'},
+ starting:{t:'info',label:'启动中',busy:1},
+ stopping:{t:'warning',label:'停止中',busy:1},
+ restarting:{t:'info',label:'重启中',busy:1},
+ stopped:{t:'neutral',label:'已停止'},
+ failed:{t:'danger',label:'失败'},
+ degraded:{t:'warning',label:'降级'},
+ unknown:{t:'neutral',label:'未知'},
+ missing:{t:'neutral',label:'已丢失'}
+};
+var HL={healthy:{t:'success',label:'健康'},unhealthy:{t:'danger',label:'异常'},checking:{t:'info',label:'检查中'},unknown:{t:'neutral',label:'未知'},'not-configured':{t:'neutral',label:'未配置'}};
+var KIND_ICON={windows:'windows',wsl:'terminal',container:'container'};
+var LV={stdout:{label:'输出',c:'var(--text-3)'},stderr:{label:'错误',c:'var(--danger)'},system:{label:'系统',c:'var(--info)'}};
+var SORT_LABEL={name:'名称',state:'状态',res:'资源'};
+var OP_LABEL={start:'启动',stop:'停止',restart:'重启'};
+function badge(state){var st=ST[state]||ST.unknown;return '<span class="badge '+st.t+'">'+(st.busy?'<i class="spin"></i>':'<i class="dot"></i>')+st.label+'</span>';}
+function healthBadge(h){var st=HL[h]||HL.unknown;return '<span class="badge '+st.t+'"><i class="dot"></i>'+st.label+'</span>';}
+
+/* ---------- 示例数据 ---------- */
+function L(t,lv,msg){return {t:t,lv:lv,msg:msg};}
+function mkHist(seed,base,amp){var a=[],x=seed,i;for(i=0;i<20;i++){x=(x*9301+49297)%233280;a.push(Math.max(.08,Math.min(1,base+((x/233280)-.5)*amp)));}return a;}
+var services=[
+ {id:'my-api',name:'my-api',kind:'windows',group:'Windows 服务',sub:'D:\\work\\api · :3000',state:'running',health:'healthy',cpu:3.2,mem:412,procs:7,pid:18432,uptime:'2 小时 14 分',since:'12:04:31',ports:'3000/tcp',distro:'',compose:'',image:'',
+  type:'Windows 脚本服务',origin:'手动创建',svcGroup:'后端',shell:'PowerShell',workdir:'D:\\work\\api',
+  script:'set -e\n\ngit pull\nnpm install\n\nnpm run dev',
+  env:[['NODE_ENV','development'],['PORT','3000']],hc:'http',hcTarget:'http://127.0.0.1:3000/health',hcInterval:10,hcTimeout:3000,stopTimeout:10,autoStart:true,enabled:true,restart:'on-failure',restartAttempts:3,restartDelay:5,deps:[['postgres','healthy']],
+  cpuHist:mkHist(11,.3,.3),memHist:mkHist(23,.62,.2),
+  history:[{t:'12:04:31',op:'启动',ok:true,msg:'健康检查通过'},{t:'09:50:12',op:'重启',ok:true,msg:'手动重启'},{t:'昨天',op:'启动',ok:false,msg:'npm install 失败，退出码 1'}],
+  logs:[L('12:04:31','system','守护进程已接管进程树（Job Object）'),L('12:04:33','stdout','> my-api@1.4.2 dev'),L('12:04:33','stdout','> tsx watch src/index.ts'),L('12:04:34','stdout','[12:04:34] INFO  server listening on http://127.0.0.1:3000'),L('12:04:36','system','健康检查通过 http://127.0.0.1:3000/health (200)'),L('12:10:02','stderr','[12:10:02] WARN  slow query 1.8s SELECT * FROM orders'),L('12:14:48','stdout','[12:14:48] INFO  GET /api/orders 200 18ms'),L('12:15:03','stdout','[12:15:03] INFO  GET /api/orders 200 12ms')]},
+
+ {id:'queue-worker',name:'queue-worker',kind:'windows',group:'Windows 服务',sub:'D:\\work\\worker',state:'stopped',health:'not-configured',cpu:0,mem:0,procs:0,pid:0,uptime:'—',ports:'',distro:'',compose:'',image:'',
+  type:'Windows 脚本服务',origin:'手动创建',svcGroup:'后端',shell:'CMD',workdir:'D:\\work\\worker',script:'npm run worker',env:[],hc:'none',hcTarget:'',hcInterval:10,hcTimeout:3000,stopTimeout:15,autoStart:false,enabled:true,restart:'never',restartAttempts:3,restartDelay:5,deps:[],
+  cpuHist:[],memHist:[],history:[{t:'11:20:05',op:'停止',ok:true,msg:'手动停止，进程树全部退出'}],
+  logs:[L('11:20:05','system','已停止，进程树全部退出'),L('11:20:04','stdout','[11:20:04] INFO  worker drained 0 jobs'),L('11:19:58','stdout','[11:19:58] INFO  job 4821 done in 212ms')]},
+
+ {id:'etl-worker',name:'etl-worker',kind:'wsl',group:'WSL 脚本服务',sub:'Ubuntu · /home/me/etl',state:'running',health:'not-configured',cpu:12.6,mem:286,procs:3,pid:41207,uptime:'45 分钟',since:'11:33:10',ports:'',distro:'Ubuntu',compose:'',image:'',
+  type:'WSL 脚本服务',origin:'手动创建',svcGroup:'数据',shell:'Bash',workdir:'/home/me/etl',script:'set -e\n\nsource .venv/bin/activate\nexec python -m etl.run',env:[['PYTHONUNBUFFERED','1']],hc:'none',hcTarget:'',hcInterval:10,hcTimeout:3000,stopTimeout:20,autoStart:true,enabled:true,restart:'on-failure',restartAttempts:5,restartDelay:10,deps:[],
+  cpuHist:mkHist(37,.55,.5),memHist:mkHist(41,.4,.25),history:[{t:'11:33:10',op:'启动',ok:true,msg:'systemd transient unit 已创建'}],
+  logs:[L('11:33:10','system','systemd transient unit 已创建：serveron-etl-worker'),L('11:33:12','stdout','[11:33:12] INFO  etl started, 3 sources'),L('11:40:00','stdout','[11:40:00] INFO  synced 12,480 rows'),L('11:48:21','stderr','[11:48:21] WARN  retry 1/3 for source crm')]},
+
+ {id:'postgres',name:'postgres',kind:'container',container:true,group:'Docker · Ubuntu',sub:'postgres:16 · :5432',state:'running',health:'healthy',cpu:1.1,mem:148,procs:1,pid:0,uptime:'3 天 2 小时',since:'3 天前',ports:'5432/tcp',distro:'Ubuntu',compose:'shop',image:'postgres:16',containerId:'9f3c1a7e2b40d8c1',exitCode:null,
+  type:'Docker 容器',origin:'自动发现',svcGroup:'',shell:'',workdir:'',script:'',env:[],hc:'none',hcTarget:'',hcInterval:10,hcTimeout:3000,stopTimeout:10,autoStart:false,enabled:true,restart:'never',restartAttempts:3,restartDelay:5,deps:[],
+  cpuHist:mkHist(53,.2,.2),memHist:mkHist(59,.35,.15),history:[{t:'3 天前',op:'启动',ok:true,msg:'docker start postgres'}],
+  logs:[L('12:00:01','stdout','2026-12-06 12:00:01.004 UTC [1] LOG:  checkpoint complete: wrote 42 buffers'),L('12:05:01','stdout','2026-12-06 12:05:01.118 UTC [1] LOG:  checkpoint complete: wrote 18 buffers'),L('12:14:22','stderr','2026-12-06 12:14:22.771 UTC [97] WARNING:  there is already a transaction in progress')]},
+
+ {id:'redis',name:'redis',kind:'container',container:true,group:'Docker · Ubuntu',sub:'redis:7-alpine · :6379',state:'running',health:'healthy',cpu:0.4,mem:36,procs:1,pid:0,uptime:'3 天 2 小时',since:'3 天前',ports:'6379/tcp',distro:'Ubuntu',compose:'shop',image:'redis:7-alpine',containerId:'4b7e0c2a91f5a6d3',exitCode:null,
+  type:'Docker 容器',origin:'自动发现',svcGroup:'',shell:'',workdir:'',script:'',env:[],hc:'none',hcTarget:'',hcInterval:10,hcTimeout:3000,stopTimeout:10,autoStart:false,enabled:true,restart:'never',restartAttempts:3,restartDelay:5,deps:[],
+  cpuHist:mkHist(67,.12,.12),memHist:mkHist(71,.2,.08),history:[{t:'3 天前',op:'启动',ok:true,msg:'docker start redis'}],
+  logs:[L('12:14:00','stdout','1:M 06 Dec 2026 12:14:00.041 * Background saving started by pid 22'),L('12:14:00','stdout','1:M 06 Dec 2026 12:14:00.088 * Background saving terminated with success')]},
+
+ {id:'shop-api-1',name:'shop-api-1',kind:'container',container:true,group:'Docker · Ubuntu',sub:'shop-api:latest · :8080',state:'failed',health:'unhealthy',cpu:0,mem:0,procs:0,pid:0,uptime:'—',ports:'8080/tcp',distro:'Ubuntu',compose:'shop',image:'shop-api:latest',containerId:'c1d2e3f4a5b60718',exitCode:137,failNext:true,
+  type:'Docker 容器',origin:'自动发现',svcGroup:'',shell:'',workdir:'',script:'',env:[],hc:'none',hcTarget:'',hcInterval:10,hcTimeout:3000,stopTimeout:10,autoStart:false,enabled:true,restart:'never',restartAttempts:3,restartDelay:5,deps:[],
+  cpuHist:[],memHist:[],history:[{t:'11:58:40',op:'启动',ok:false,msg:'容器退出码 137（OOMKilled）'},{t:'11:57:02',op:'启动',ok:true,msg:'docker start shop-api-1'},{t:'11:20:05',op:'停止',ok:true,msg:'手动停止'}],
+  logs:[L('11:58:40','system','容器退出：ExitCode 137，OOMKilled'),L('11:58:38','stderr','FATAL: JavaScript heap out of memory'),L('11:58:31','stdout','[11:58:31] INFO  import 120,000 products from catalog.csv'),L('11:57:04','stdout','[11:57:04] INFO  listening on :8080')]},
+
+ {id:'shop-web-1',name:'shop-web-1',kind:'container',container:true,group:'Docker · Ubuntu',sub:'nginx:1.27 · :80',state:'stopped',health:'not-configured',cpu:0,mem:0,procs:0,pid:0,uptime:'—',ports:'80/tcp',distro:'Ubuntu',compose:'shop',image:'nginx:1.27',containerId:'a0b1c2d3e4f50617',exitCode:0,
+  type:'Docker 容器',origin:'自动发现',svcGroup:'',shell:'',workdir:'',script:'',env:[],hc:'none',hcTarget:'',hcInterval:10,hcTimeout:3000,stopTimeout:10,autoStart:false,enabled:true,restart:'never',restartAttempts:3,restartDelay:5,deps:[],
+  cpuHist:[],memHist:[],history:[{t:'10:02:11',op:'停止',ok:true,msg:'手动停止'}],
+  logs:[L('10:02:11','system','容器已停止（docker stop，10 秒超时）'),L('10:02:10','stdout','172.18.0.1 - - [06/Dec/2026:10:02:10 +0800] "GET / HTTP/1.1" 200 612')]},
+
+ {id:'nginx-test',name:'nginx-test',kind:'container',container:true,group:'Docker · Debian',sub:'nginx:1.27 · :8081',state:'unknown',health:'unknown',cpu:0,mem:0,procs:0,pid:0,uptime:'—',ports:'8081/tcp',distro:'Debian',compose:'',image:'nginx:1.27',containerId:'f6e5d4c3b2a19087',exitCode:null,
+  type:'Docker 容器',origin:'自动发现',svcGroup:'',shell:'',workdir:'',script:'',env:[],hc:'none',hcTarget:'',hcInterval:10,hcTimeout:3000,stopTimeout:10,autoStart:false,enabled:true,restart:'never',restartAttempts:3,restartDelay:5,deps:[],
+  cpuHist:[],memHist:[],history:[{t:'12:04:31',op:'发现',ok:false,msg:'Docker Engine 不可达，保留最后已知状态'}],
+  logs:[L('12:04:31','system','Docker Engine 不可达：Cannot connect to the Docker daemon at unix:///var/run/docker.sock')]}
+];
+var ENVS=[
+ {key:'Windows 服务',name:'Windows 服务',meta:'2 个脚本服务',kind:'windows',ok:true},
+ {key:'WSL 脚本服务',name:'WSL 脚本服务',meta:'Ubuntu · 1 个服务',kind:'wsl',ok:true},
+ {key:'Docker · Ubuntu',name:'Docker · Ubuntu',meta:'Engine 可用 · 4 个容器',kind:'container',ok:true},
+ {key:'Docker · Debian',name:'Docker · Debian',meta:'Engine 未运行 · 1 个容器',kind:'container',ok:false}
+];
+var DISTROS=['Ubuntu','Debian'];
+var ENV_KEYS=ENVS.map(function(e){return e.key;});
+var TPL={
+ 'Node.js':['set -e\n\nnpm install\nnpm run build\n\nnpm run dev','set -e\n\nnpm install\nnpm run build\n\nexec npm run dev'],
+ 'Go':['set -e\n\ngo build -o bin/app ./cmd/app\n\nbin/app','set -e\n\ngo build -o bin/app ./cmd/app\n\nexec bin/app'],
+ 'Python':['set -e\n\n.\\.venv\\Scripts\\activate\npython -m app.main','set -e\n\nsource .venv/bin/activate\nexec python -m app.main'],
+ '仅启动':['npm run dev','exec npm run dev']
+};
+
+/* ---------- 状态 ---------- */
+var S={theme:'dark',mode:'normal',width:1280,fit:false,widthChosen:false,selected:'my-api',tab:'overview',filter:'all',env:'',query:'',sort:'name',batch:{},toasts:[],toastActions:{},tid:0,ctx:null,menu:null,createOpen:false,dialog:null,logQuery:'',logStream:'all',logWrap:false,logFollow:true,logNew:0,dirty:false,orig:null,origFor:null,scanning:false,seq:0,lastTab:''};
+var app=$('#app');
+
+function svc(id){for(var i=0;i<services.length;i++){if(services[i].id===id)return services[i];}return null;}
+function now(){var d=new Date(),p=function(n){return (n<10?'0':'')+n;};return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());}
+function counts(){var c={all:0,running:0,issues:0,stopped:0};services.forEach(function(s){if(s.draft)return;c.all++;if(s.state==='running'||s.state==='degraded')c.running++;if(s.state==='failed'||s.state==='degraded'||s.state==='unknown')c.issues++;if(s.state==='stopped')c.stopped++;});return c;}
+function visible(){
+  var q=S.query.trim().toLowerCase();
+  var list=services.filter(function(s){
+    if(S.filter==='running'&&!(s.state==='running'||s.state==='degraded'))return false;
+    if(S.filter==='issues'&&!(s.state==='failed'||s.state==='degraded'||s.state==='unknown'))return false;
+    if(S.filter==='stopped'&&s.state!=='stopped')return false;
+    if(S.env&&s.group!==S.env)return false;
+    if(q&&(s.name+' '+s.sub+' '+s.ports+' '+(s.image||'')).toLowerCase().indexOf(q)<0)return false;
+    return true;
+  });
+  var order={failed:0,degraded:1,unknown:2,starting:3,stopping:3,restarting:3,running:4,stopped:5,missing:6};
+  if(S.sort==='name')list.sort(function(a,b){return a.name.localeCompare(b.name);});
+  if(S.sort==='state')list.sort(function(a,b){return order[a.state]-order[b.state]||a.name.localeCompare(b.name);});
+  if(S.sort==='res')list.sort(function(a,b){return (b.cpu*10+b.mem/100)-(a.cpu*10+a.mem/100);});
+  var out=[];groupBy(list).forEach(function(g){out=out.concat(g.items);});
+  return out;
+}
+function groupBy(list){
+  var groups=[];
+  list.forEach(function(s){var g=null,i;for(i=0;i<groups.length;i++){if(groups[i].name===s.group){g=groups[i];break;}}if(!g){g={name:s.group,items:[]};groups.push(g);}g.items.push(s);});
+  groups.sort(function(a,b){return ENV_KEYS.indexOf(a.name)-ENV_KEYS.indexOf(b.name);});
+  return groups;
+}
+
+/* ---------- 渲染：顶栏 / 侧栏 / 标题条 / 状态栏 ---------- */
+function renderHdr(){
+  var off=S.mode==='offline';
+  $('#conn').innerHTML='<span class="conn '+(off?'bad':'ok')+'"><i class="dot" style="--t:currentColor"></i>'+(off?'守护进程已断开':'守护进程已连接')+'</span>';
+  $('#btnTheme').innerHTML=ic(S.theme==='dark'?'sun':'moon',16);
+  $('#btnRefresh').className='ibtn'+(S.scanning?' spinning':'');
+  $('#btnRefresh').innerHTML=ic('restart',16);
+}
+function renderSide(){
+  var c=counts(),loading=S.mode==='loading';
+  var nav=[['all','全部服务','grid'],['running','运行中','play'],['issues','需要关注','warning'],['stopped','已停止','stop']];
+  var h='<div class="side-h">视图</div>';
+  nav.forEach(function(n){h+='<button class="nav'+(S.filter===n[0]&&!S.env?' on':'')+'" data-act="filter" data-filter="'+n[0]+'">'+ic(n[2],15)+'<span>'+n[1]+'</span><span class="cnt">'+(loading?'—':c[n[0]])+'</span></button>';});
+  h+='<div class="side-h">运行环境</div>';
+  ENVS.forEach(function(e){h+='<button class="env'+(S.env===e.key?' on':'')+'" data-act="env" data-env="'+esc(e.key)+'"><span class="tile sm" style="--k:var(--kind-'+e.kind+')">'+ic(KIND_ICON[e.kind],14)+'</span><span class="tx"><span class="nm">'+esc(e.name)+'</span><span class="sub">'+esc(e.meta)+'</span></span><i class="dot" style="--t:var('+(e.ok?'--success':'--warning')+')"></i></button>';});
+  var tone=S.scanning?'--info':S.mode==='offline'?'--danger':'--success';
+  h+='<div class="disc"><div class="r1"><i class="dot" style="--t:var('+tone+')"></i><span>'+(S.scanning?'正在扫描环境…':S.mode==='offline'?'自动发现已暂停':'自动发现已启用')+'</span></div>'
+   +(S.scanning?'<div class="bar"><i></i></div>':'<div class="r2">上次扫描 12:04:31 · 每 15 秒校准</div>')
+   +'<button class="link" data-act="refresh">'+(S.scanning?'扫描中…':'立即扫描')+'</button></div>';
+  $('#side').innerHTML=h;
+}
+function renderStrip(){
+  var c=counts(),titles={all:'全部服务',running:'运行中',issues:'需要关注',stopped:'已停止'};
+  $('#strip').innerHTML='<h2>'+esc(S.env||titles[S.filter])+'</h2><span class="sum">'+c.all+' 个服务 · '+c.running+' 个运行中 · '+c.issues+' 个需要关注</span>';
+}
+function renderStatus(){
+  var off=S.mode==='offline';
+  $('#status').innerHTML='<i class="dot" style="--t:var('+(off?'--danger':'--success')+')"></i><span>'+(off?'守护进程已断开 · 正在重连':'守护进程已连接 · v1.0.2')+'</span><span class="sp"></span><span class="hide-compact">上次扫描 12:04:31</span><span class="sep hide-compact"></span><span class="hide-compact">关闭窗口不会停止服务</span>';
+  $('#banner').innerHTML=off?'<div class="banner">'+ic('warning',15)+'<b>与守护进程断开连接</b><span>正在重连（第 2 次，3 秒后重试）· 已启动的服务不受影响</span><span class="sp"></span><button class="btn sm" data-act="retry">立即重试</button></div>':'';
+  $('#panes').className='panes'+(off?' dim':'');
+}
+
+/* ---------- 渲染：服务列表 ---------- */
+function rowHtml(s){
+  var on=S.selected===s.id,sel=!!S.batch[s.id],busy=!!s.busy;
+  var run=s.state==='running'||s.state==='degraded';
+  var res=run?(s.cpu.toFixed(1)+'% · '+s.mem+' MB'):(s.state==='failed'?'退出码 '+s.exitCode:(s.ports||'—'));
+  var hl=s.health!=='not-configured'?'<span class="hl '+HL[s.health].t+'">'+HL[s.health].label+'</span>':'';
+  var qa='';
+  if(run)qa='<button class="ibtn sm" data-act="stop" data-id="'+s.id+'" title="停止">'+ic('stop',13)+'</button><button class="ibtn sm" data-act="restart" data-id="'+s.id+'" title="重启">'+ic('restart',13)+'</button>';
+  else if(s.state==='stopped'||s.state==='failed')qa='<button class="ibtn sm" data-act="start" data-id="'+s.id+'" title="启动">'+ic('play',13)+'</button>';
+  return '<div class="row'+(on?' on':'')+(busy?' busy':'')+'" data-id="'+s.id+'" tabindex="0" role="option" aria-selected="'+on+'">'
+   +(S.mode==='batch'?'<span class="cb'+(sel?' on':'')+'">'+(sel?ic('check',11):'')+'</span>':'')
+   +'<span class="tile" style="--k:var(--kind-'+s.kind+')">'+ic(KIND_ICON[s.kind],16)+'</span>'
+   +'<span class="tx"><span class="nm">'+esc(s.name)+'</span><span class="sub">'+esc(s.sub)+'</span></span>'
+   +'<span class="meta">'+badge(busy?s.busy:s.state)+'<span class="res">'+hl+'<span>'+res+'</span></span></span>'
+   +(qa?'<span class="qa">'+qa+'</span>':'')+'</div>';
+}
+function batchBar(){
+  var n=Object.keys(S.batch).filter(function(k){return S.batch[k];}).length;
+  return '<div class="batchbar"><span class="cnt">已选 '+n+' 项</span><span class="sp"></span>'
+   +'<button class="btn sm" data-act="batch-op" data-op="start"'+(n?'':' disabled')+'>启动</button>'
+   +'<button class="btn sm" data-act="batch-op" data-op="stop"'+(n?'':' disabled')+'>停止</button>'
+   +'<button class="btn sm" data-act="batch-op" data-op="restart"'+(n?'':' disabled')+'>重启</button>'
+   +'<button class="btn ghost sm" data-act="batch-clear">取消</button></div>';
+}
+function skRows(){var h='';for(var i=0;i<7;i++){h+='<div class="row" style="cursor:default"><span class="sk" style="width:32px;height:32px;border-radius:8px"></span><span class="tx"><span class="sk" style="width:'+(90+(i*13)%60)+'px;height:10px"></span><span class="sk" style="width:'+(120+(i*17)%70)+'px;height:9px"></span></span><span class="sk" style="width:48px;height:18px;border-radius:999px"></span></div>';}return h;}
+function renderList(){
+  var el=$('#list'),old=$('.list-body',el),top=old?old.scrollTop:0,loading=S.mode==='loading';
+  var list=loading?[]:visible(),groups=loading?[]:groupBy(list),h;
+  h='<div class="list-h"><span class="t">服务列表</span><span class="n">'+(loading?'—':list.length+' 项')+'</span><span class="sp"></span>'
+   +'<button class="btn ghost sm" data-act="sort" title="切换排序">'+ic('sort',13)+SORT_LABEL[S.sort]+'</button>'
+   +'<button class="ibtn sm'+(S.mode==='batch'?' on':'')+'" data-act="batch-toggle" title="多选">'+ic('select',15)+'</button></div>';
+  if(S.mode==='batch')h+=batchBar();
+  h+='<div class="list-body">';
+  if(loading)h+=skRows();
+  else if(!list.length)h+='<div class="empty">'+ic('search',22)+'<b>没有匹配的服务</b><span>调整搜索或筛选条件后再试。</span><button class="btn sm" data-act="reset-filter">重置筛选</button></div>';
+  else groups.forEach(function(g){h+='<div class="grp">'+ic('chevronDown',12)+'<span>'+esc(g.name)+'</span><span class="n">'+g.items.length+'</span></div>'+g.items.map(rowHtml).join('');});
+  h+='</div>';
+  el.innerHTML=h;
+  var b=$('.list-body',el);if(b)b.scrollTop=top;
+}
+
+/* ---------- 渲染：详情 ---------- */
+var RO=false;
+function field(label,control){return '<div class="field"><label>'+label+'</label>'+control+'</div>';}
+function inp(f,v,ph,cls,dis){return '<input class="input '+(cls||'')+'" data-field="'+f+'" value="'+esc(v)+'" placeholder="'+(ph||'')+'"'+(dis?' disabled':'')+'>';}
+function selCtl(f,opts,val){return '<select class="input" data-field="'+f+'">'+opts.map(function(o){return '<option value="'+esc(o)+'"'+(o===val?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</select>';}
+function seg(f,opts,val){return '<div class="seg" role="radiogroup">'+opts.map(function(o){return '<button type="button" class="'+(o[0]===val?'on':'')+'" data-act="seg" data-field="'+f+'" data-value="'+o[0]+'">'+o[1]+'</button>';}).join('')+'</div>';}
+function sw(f,on){return '<button type="button" class="switch'+(on?' on':'')+'" data-act="switch" data-field="'+f+'" role="switch" aria-checked="'+on+'"></button>';}
+function lineNums(n){var a=[],i;for(i=1;i<=n;i++)a.push(i);return a.join('\n');}
+
+function paneOverview(s){
+  var run=s.state==='running'||s.state==='degraded';
+  function kpi(label,icon,val,unit,hist,cap){
+    return '<div class="kpi"><div class="l">'+ic(icon,13)+'<span>'+label+'</span></div><div class="v">'+val+(unit?'<small>'+unit+'</small>':'')+'</div>'
+     +(hist&&hist.length?'<div class="spark">'+hist.map(function(v){return '<i style="height:'+Math.round(4+v*24)+'px"></i>';}).join('')+'</div>':'<div class="kcap">'+cap+'</div>')+'</div>';
+  }
+  var hc=s.container?'Docker Healthcheck':s.hc==='http'?'HTTP · '+s.hcTarget:s.hc==='tcp'?'TCP · '+s.hcTarget:'未配置';
+  var rp=s.restart==='on-failure'?'失败时重启（最多 '+s.restartAttempts+' 次，延迟 '+s.restartDelay+' 秒）':'不重启';
+  var dep=s.deps.length?s.deps.map(function(d){return esc(d[0])+'（'+(d[1]==='healthy'?'健康':'运行')+'）';}).join('、'):'无';
+  var kv=[['PID / 容器',s.pid?String(s.pid):(s.containerId?s.containerId.slice(0,12):'—')],['端口',s.ports||'—'],['发行版',s.distro||'Windows'],['健康检查',hc],['启动策略',s.autoStart?'随 daemon 启动':'手动'],['重启策略',rp],['依赖',dep],['启用',s.enabled?'是':'否']];
+  var hist=s.history.slice(0,5).map(function(x){return '<li><span class="tm">'+esc(x.t)+'</span><span class="ic '+(x.ok?'ok':'no')+'">'+ic(x.ok?'check':'close',13)+'</span><span class="msg"><b style="font-weight:500">'+esc(x.op)+'</b> · '+esc(x.msg)+'</span></li>';}).join('');
+  var logs=s.logs.slice(-5).map(function(l){return '<div class="ln"><span class="tm">'+l.t+'</span><span class="lv" style="color:'+LV[l.lv].c+'">'+LV[l.lv].label+'</span><span>'+esc(l.msg)+'</span></div>';}).join('');
+  var procCap=s.container?'Docker stats':s.kind==='wsl'?'systemd unit':'Job Object';
+  var upCap=run?'本次启动 '+(s.since||'12:04:31'):s.state==='stopped'?'已停止':s.state==='failed'?'退出码 '+s.exitCode:s.state==='unknown'?'Engine 不可达':'—';
+  return '<div class="ov">'
+   +'<div class="kpis">'
+   +kpi('CPU 使用率','cpu',run?s.cpu.toFixed(1):'—',run?'%':'',run?s.cpuHist:null,run?'采样中…':'未运行')
+   +kpi('内存占用','memory',run?String(s.mem):'—',run?'MB':'',run?s.memHist:null,run?'采样中…':'未运行')
+   +kpi('进程 / 线程','branch',run?String(s.procs):'—',run?'个':'',null,run?procCap:'—')
+   +kpi('运行时长','clock',run?esc(s.uptime):'—','',null,upCap)
+   +'</div>'
+   +'<div class="cols">'
+   +'<div class="card"><h4>基本信息</h4><dl class="kv">'+kv.map(function(r){return '<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>';}).join('')+'</dl></div>'
+   +'<div class="card"><h4>操作记录<span class="sp"></span><span class="muted">本次会话</span></h4>'+(hist?'<ul class="hist">'+hist+'</ul>':'<div class="muted">暂无记录</div>')+'</div>'
+   +'</div>'
+   +'<div class="card"><h4>最近日志<span class="sp"></span><button class="link" data-act="tab" data-tab="logs">查看全部</button></h4><div class="mini-logs">'+(logs||'<span class="muted">暂无日志</span>')+'</div></div>'
+   +'</div>';
+}
+
+function paneConfig(s){
+  if(s.container){
+    var kv=[['容器',s.name],['容器 ID',s.containerId],['镜像',s.image],['发行版',s.distro],['Compose 项目',s.compose||'独立容器'],['端口',s.ports||'—'],['退出码',s.exitCode===null||s.exitCode===undefined?'—':String(s.exitCode)]];
+    return '<div class="form"><div class="card form-card" style="background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 22%,transparent)"><h4>'+ic('container',14)+'Docker 容器由 Engine 自动管理</h4><div style="font-size:12px;color:var(--text-2)">启动、停止和重启直接作用于现有容器。镜像、端口、挂载和环境变量的修改需要在 Docker 工作流中完成，ServerOn 不会擅自重建容器。</div></div>'
+     +'<div class="card form-card"><h4>容器信息</h4><dl class="kv">'+kv.map(function(r){return '<dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd>';}).join('')+'</dl></div></div>';
+  }
+  var isWsl=s.kind==='wsl',h='<div class="form">';
+  RO=!!(s.busy||s.state==='running'||s.state==='degraded'||s.state==='starting'||s.state==='stopping');S.ro=RO;
+  if(RO)h+='<div class="card form-card notice">'+ic('warning',15)+'<div class="tx"><b>服务正在运行</b><span>daemon 不允许在运行中修改配置，停止服务后才能编辑和保存。</span></div><button class="btn sm" data-act="stop" data-id="'+s.id+'">停止服务</button></div><fieldset disabled>';
+  h+='<div class="card form-card"><h4>基本信息</h4><div class="frow">'
+   +field('服务名称',inp('name',s.name,'例如 my-api'))
+   +field('分组',inp('svcGroup',s.svcGroup,'例如 后端'))
+   +'</div><div class="frow">'
+   +field('工作目录',inp('workdir',s.workdir,isWsl?'/home/me/project':'D:\\work\\project','mono'))
+   +(isWsl?field('WSL 发行版',selCtl('distribution',DISTROS,s.distro)+'<span class="hint">Bash 脚本，由 wsl.exe -d '+esc(s.distro)+' 执行</span>'):field('运行 Shell',seg('shell',[['PowerShell','PowerShell'],['CMD','CMD']],s.shell)))
+   +'</div></div>';
+  h+='<div class="card form-card"><h4>启动脚本<span class="sp"></span><span class="chips"><span class="muted">模板</span>'+Object.keys(TPL).map(function(t){return '<button class="chip" data-act="tpl" data-tpl="'+t+'">'+t+'</button>';}).join('')+'</span></h4>'
+   +'<div class="editor"><div class="ln" id="ln">'+lineNums(s.script.split('\n').length)+'</div><textarea id="script" data-field="script" spellcheck="false">'+esc(s.script)+'</textarea></div>'
+   +'<div class="hint" style="margin-top:8px">长期服务请保持前台运行，不要使用 nohup、disown 或 &amp; 脱离管理。脚本失败时不会继续执行后续步骤。</div></div>';
+  h+='<div class="card form-card"><h4>环境变量<span class="sp"></span><button class="btn sm" data-act="env-add">添加变量</button></h4>'
+   +(s.env.length?s.env.map(function(e,i){return '<div class="envrow"><input class="input mono" data-envi="'+i+'" data-envk="0" value="'+esc(e[0])+'" placeholder="KEY"><input class="input mono" data-envi="'+i+'" data-envk="1" value="'+esc(e[1])+'" placeholder="VALUE"><button class="ibtn sm" data-act="env-del" data-i="'+i+'" title="删除">'+ic('close',13)+'</button></div>';}).join(''):'<div class="muted">还没有环境变量。</div>')
+   +'</div>';
+  h+='<div class="card form-card"><h4>健康检查</h4><div class="frow">'
+   +field('检查类型',seg('hc',[['none','无'],['tcp','TCP'],['http','HTTP']],s.hc))
+   +field('检查目标',inp('hcTarget',s.hcTarget,s.hc==='http'?'http://127.0.0.1:8080/health':s.hc==='tcp'?'127.0.0.1:8080':'选择类型后填写','mono',s.hc==='none')+'<span class="err"></span>')
+   +'</div><div class="frow three">'
+   +field('间隔（秒）',inp('hcInterval',s.hcInterval,'','num',s.hc==='none'))
+   +field('超时（毫秒）',inp('hcTimeout',s.hcTimeout,'','num',s.hc==='none'))
+   +field('停止超时（秒）',inp('stopTimeout',s.stopTimeout,'','num'))
+   +'</div></div>';
+  h+='<div class="card form-card"><h4>启动与重启</h4><div class="frow">'
+   +'<div class="field"><label>随 daemon 启动</label><div class="inline">'+sw('autoStart',s.autoStart)+'<span class="muted">'+(s.autoStart?'daemon 启动后自动拉起':'仅手动启动')+'</span></div></div>'
+   +'<div class="field"><label>启用</label><div class="inline">'+sw('enabled',s.enabled)+'<span class="muted">'+(s.enabled?'参与筛选与批量操作':'已停用，不出现在批量操作中')+'</span></div></div>'
+   +'</div><div class="frow">'
+   +field('异常退出',seg('restart',[['never','不重启'],['on-failure','失败时重启']],s.restart))
+   +'<div class="frow" style="gap:12px">'+field('最多次数',inp('restartAttempts',s.restartAttempts,'','num',s.restart!=='on-failure'))+field('延迟（秒）',inp('restartDelay',s.restartDelay,'','num',s.restart!=='on-failure'))+'</div>'
+   +'</div></div>';
+  var others=services.filter(function(x){return x.id!==s.id&&!x.draft&&!x.container;});
+  h+='<div class="card form-card"><h4>依赖<span class="sp"></span><span class="muted">依赖达到条件后才启动</span></h4>'
+   +'<div class="chips">'+(s.deps.length?s.deps.map(function(d,i){return '<span class="chip tag">'+esc(d[0])+' · '+(d[1]==='healthy'?'健康':'运行')+'<button data-act="dep-del" data-i="'+i+'" title="移除">'+ic('close',11)+'</button></span>';}).join(''):'<span class="muted">没有依赖。</span>')
+   +'<select class="input" id="depSel" style="width:auto;height:28px"><option value="">添加依赖…</option>'+others.map(function(o){return '<option value="'+o.id+'">'+esc(o.name)+'</option>';}).join('')+'</select></div></div>';
+  if(RO)h+='</fieldset>';
+  h+='<div class="savebar"><span class="st" id="saveState"><i class="dot"></i><span></span></span><span class="sp"></span><button class="btn ghost" data-act="discard" id="btnDiscard">放弃更改</button><button class="btn primary" data-act="save" id="btnSave">保存更改</button><span class="muted" style="font-family:var(--mono)">Ctrl S</span></div>';
+  h+='</div>';
+  RO=false;
+  return h;
+}
+
+function logFilter(s){
+  var q=S.logQuery.trim().toLowerCase();
+  return s.logs.filter(function(l){if(S.logStream!=='all'&&l.lv!==S.logStream)return false;if(q&&l.msg.toLowerCase().indexOf(q)<0)return false;return true;});
+}
+function hl(msg,q){var e=esc(msg);if(!q)return e;var re=new RegExp('('+q.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&')+')','ig');return e.replace(re,'<mark>$1</mark>');}
+function logRows(s){
+  return logFilter(s).map(function(l,i){return '<div class="ln-row"><span class="n">'+(i+1)+'</span><span class="tm">'+l.t+'</span><span class="lv" style="color:'+LV[l.lv].c+'">'+LV[l.lv].label+'</span><span class="msg">'+hl(l.msg,S.logQuery.trim().toLowerCase())+'</span></div>';}).join('');
+}
+function logText(s){return logFilter(s).map(function(l){return l.t+'  '+LV[l.lv].label+'  '+l.msg;}).join('\n');}
+function paneLogs(s){
+  var c={all:s.logs.length,stdout:0,stderr:0,system:0};s.logs.forEach(function(l){c[l.lv]++;});
+  var streams=[['all','全部'],['stdout','输出'],['stderr','错误'],['system','系统']],hits=logFilter(s).length;
+  return '<div class="logbar">'
+   +'<div class="lrow"><label class="search sm">'+ic('search',14)+'<input id="logSearch" placeholder="筛选日志内容" value="'+esc(S.logQuery)+'" autocomplete="off"><span class="muted" id="logHits">'+(S.logQuery?hits+' 条命中':'')+'</span></label>'
+   +'<button class="btn sm" data-act="log-copy">'+ic('copy',13)+'复制</button><button class="btn sm" data-act="log-export">'+ic('download',13)+'导出</button><button class="btn sm'+(S.logWrap?' on':'')+'" data-act="log-wrap">'+ic('wrap',13)+'换行</button></div>'
+   +'<div class="lrow"><div class="chips">'+streams.map(function(x){return '<button class="chip'+(S.logStream===x[0]?' on':'')+'" data-act="log-stream" data-stream="'+x[0]+'">'+x[1]+'<span class="n">'+c[x[0]]+'</span></button>';}).join('')+'</div><span class="sp"></span>'
+   +(S.logFollow?'':'<button class="btn sm" data-act="log-follow">'+ic('chevronDown',13)+'新增 '+S.logNew+' 条</button>')
+   +'<button class="btn sm'+(S.logFollow?' on':'')+'" data-act="log-follow">'+(S.logFollow?'跟随中':'已暂停')+'</button></div></div>'
+   +'<div class="logs'+(S.logWrap?' wrap':'')+'" id="logs">'+(hits?logRows(s):'<div class="empty">'+ic('terminal',22)+'<b>'+(s.logs.length?'没有匹配的日志':'暂无日志')+'</b><span>'+(s.logs.length?'调整筛选条件后再试。':'服务输出、系统事件和错误信息会集中显示在这里。')+'</span></div>')+'</div>'
+   +'<div class="foot"><span id="logFoot">显示 '+hits+' / '+s.logs.length+' 条</span><span class="sp"></span><span>磁盘日志保留 · 4 MB × 5 · 7 天</span></div>';
+}
+
+function actionsHtml(s){
+  var b=s.busy,dis=b?' disabled':'';
+  if(b)return '<button class="btn primary" disabled><i class="spin"></i>'+ST[b].label+'…</button>';
+  if(s.state==='running'||s.state==='degraded')return '<button class="btn" data-act="stop" data-id="'+s.id+'">停止</button><button class="btn primary" data-act="restart" data-id="'+s.id+'">重启</button>';
+  if(s.state==='stopped'||s.state==='failed')return '<button class="btn primary" data-act="start" data-id="'+s.id+'">启动服务</button>';
+  if(s.state==='unknown')return '<button class="btn" data-act="refresh">刷新状态</button>';
+  return '<button class="btn" disabled>'+ST[s.state].label+'</button>';
+}
+function skDetail(){
+  var k=[1,2,3,4].map(function(){return '<div class="kpi"><span class="sk" style="display:block;width:70px;height:10px"></span><span class="sk" style="display:block;width:90px;height:22px;margin-top:10px"></span><span class="sk" style="display:block;width:100%;height:28px;margin-top:10px"></span></div>';}).join('');
+  var lines=[1,2,3,4,5].map(function(i){return '<span class="sk" style="display:block;width:'+(96-i*11)+'%;height:10px;margin:11px 0"></span>';}).join('');
+  return '<div class="dh"><span class="sk" style="width:40px;height:40px;border-radius:10px"></span><span class="tx" style="gap:8px"><span class="sk" style="width:180px;height:14px"></span><span class="sk" style="width:240px;height:10px"></span></span><span class="sk" style="width:76px;height:32px;border-radius:8px"></span></div>'
+   +'<div class="tabs"><span class="sk" style="width:44px;height:12px;margin:0 12px"></span><span class="sk" style="width:44px;height:12px;margin:0 12px"></span><span class="sk" style="width:44px;height:12px;margin:0 12px"></span></div>'
+   +'<div class="pane"><div class="ov"><div class="kpis">'+k+'</div><div class="cols"><div class="card">'+lines+'</div><div class="card">'+lines+'</div></div><div class="card"><span class="sk" style="display:block;width:120px;height:12px;margin-bottom:12px"></span>'+lines+'</div></div></div>';
+}
+function tabHtml(id,label){return '<button class="tab'+(S.tab===id?' on':'')+'" data-act="tab" data-tab="'+id+'">'+label+(id==='config'?'<i class="dirty" id="dirtyDot"></i>':'')+'</button>';}
+function renderDetail(){
+  var el=$('#detail'),old=$('#pane'),top=old?old.scrollTop:0,s=svc(S.selected);
+  if(S.mode==='loading'){el.innerHTML=skDetail();return;}
+  if(!s){el.innerHTML='<div class="empty tall">'+ic('grid',22)+'<b>未选择服务</b><span>从左侧列表选择一个服务查看详情。</span></div>';return;}
+  var keep=S.lastTab===S.tab;S.lastTab=S.tab;
+  var html='<div class="dh">'
+   +'<span class="tile lg" style="--k:var(--kind-'+s.kind+')">'+ic(KIND_ICON[s.kind],20)+'</span>'
+   +'<div class="tx"><div class="ttl">'+esc(s.name)+(s.draft?'<span class="badge info">草稿</span>':'')+'</div>'
+   +'<div class="sub">'+esc(s.type)+' · '+esc(s.origin)+(s.svcGroup?' · 分组 '+esc(s.svcGroup):'')+(s.compose?' · Compose '+esc(s.compose):'')+'</div></div>'
+   +'<div class="badges">'+badge(s.busy||s.state)+(s.health!=='not-configured'?healthBadge(s.health):'')+'</div>'
+   +'<div class="acts">'+actionsHtml(s)+'<button class="ibtn" data-act="menu-toggle" title="更多操作">'+ic('more',16)+'</button></div>'
+   +'</div>'
+   +'<div class="tabs">'+tabHtml('overview','概览')+tabHtml('config','配置')+tabHtml('logs','日志')+'<span class="sp"></span>'
+   +(s.ports?'<button class="btn ghost sm" data-act="open-port">'+ic('external',13)+'打开端口</button>':'')+'</div>'
+   +'<div class="pane'+(S.tab==='logs'?' logs-pane':'')+'" id="pane">'+(S.tab==='overview'?paneOverview(s):S.tab==='config'?paneConfig(s):paneLogs(s))+'</div>';
+  el.innerHTML=html;
+  var np=$('#pane');if(np&&S.tab!=='logs')np.scrollTop=keep?top:0;
+  if(S.tab==='config'){
+    if(!S.dirty||S.origFor!==s.id){S.orig=JSON.stringify(s);S.origFor=s.id;}
+    validateUI();updateDirty();
+  }
+  if(S.tab==='logs'){var lg=$('#logs');if(lg&&S.logFollow)lg.scrollTop=lg.scrollHeight;}
+}
+
+/* ---------- 校验与保存 ---------- */
+function validate(s){
+  var e={};
+  if(!String(s.name).trim())e.name='请填写服务名称';
+  if(!String(s.workdir).trim())e.workdir='请填写工作目录';
+  if(s.hc==='http'&&!/^https?:\/\/\S+/i.test(String(s.hcTarget).trim()))e.hcTarget='需要以 http:// 或 https:// 开头';
+  if(s.hc==='tcp'&&!/^[^\s:]+:\d{1,5}$/.test(String(s.hcTarget).trim()))e.hcTarget='格式为 host:port，例如 127.0.0.1:8080';
+  return e;
+}
+function validateUI(){
+  var s=svc(S.selected),pane=$('#pane');if(!s||!pane||S.tab!=='config')return true;
+  var errs=validate(s),ok=true;
+  $$('.field',pane).forEach(function(f){
+    var input=$('.input[data-field]',f);if(!input)return;
+    var msg=errs[input.getAttribute('data-field')];
+    f.classList.toggle('invalid',!!msg);
+    var e=$('.err',f);if(e)e.textContent=msg||'';
+    if(msg)ok=false;
+  });
+  return ok;
+}
+function updateDirty(){
+  var dot=$('#dirtyDot');if(dot)dot.className='dirty'+(S.dirty?' show':'');
+  var st=$('#saveState'),ro=!!S.ro&&S.tab==='config';
+  if(st){st.className='st'+((S.dirty||ro)?' dirty':'');$('span',st).textContent=ro?'运行中不可保存':S.dirty?'有未保存的更改':'配置已同步';}
+  var b1=$('#btnDiscard'),b2=$('#btnSave');
+  if(b1)b1.disabled=!S.dirty;
+  if(b2)b2.disabled=!S.dirty||ro;
+}
+function saveConfig(){
+  var s=svc(S.selected);if(!s||!S.dirty||S.ro)return;
+  if(!validateUI()){toast({kind:'error',title:'配置有误',detail:'请修正标红的字段后再保存'});return;}
+  if(s.draft){s.draft=false;s.origin='手动创建';s.id='svc-'+(++S.seq);S.selected=s.id;s.sub=(s.kind==='wsl'?s.distro+' · '+s.workdir:s.workdir)+(s.ports?' · '+s.ports:'');}
+  S.dirty=false;S.origFor=null;
+  s.history.unshift({t:now(),op:'保存',ok:true,msg:'配置已写入 config.json'});
+  render();toast({kind:'success',title:'配置已保存 · '+s.name,detail:'daemon 已校验并应用'});
+}
+function discard(){
+  var s=svc(S.selected);if(!s||!S.orig)return;
+  var o=JSON.parse(S.orig);Object.keys(o).forEach(function(k){s[k]=o[k];});
+  S.dirty=!!s.draft;renderDetail();toast({kind:'info',title:'已放弃更改'});
+}
+function applyTemplate(t){
+  var s=svc(S.selected);if(!s||!TPL[t])return;
+  s.script=TPL[t][s.kind==='wsl'?1:0];S.dirty=true;renderDetail();
+}
+
+/* ---------- 操作与反馈 ---------- */
+function toast(o){o.id=++S.tid;S.toasts.push(o);if(o.action)S.toastActions[o.id]=o.action.fn;renderToasts();setTimeout(function(){dismiss(o.id);},o.sticky?9000:4800);}
+function dismiss(id){S.toasts=S.toasts.filter(function(t){return t.id!==id;});renderToasts();}
+function renderToasts(){
+  $('#toasts').innerHTML=S.toasts.map(function(t){
+    var icon=t.kind==='success'?'check':t.kind==='error'?'warning':'activity';
+    return '<div class="toast '+t.kind+'">'+ic(icon,15)+'<div class="tx"><div class="tt">'+esc(t.title)+'</div>'+(t.detail?'<div class="td">'+esc(t.detail)+'</div>':'')+(t.action?'<button class="ta" data-act="toast-action" data-tid="'+t.id+'">'+esc(t.action.label)+'</button>':'')+'</div><button class="x" data-act="toast-close" data-tid="'+t.id+'" title="关闭">'+ic('close',12)+'</button></div>';
+  }).join('');
+}
+function op(id,act,done){
+  var s=svc(id);
+  if(!OP_LABEL[act]){if(done)done(false,'未知操作');return;}
+  if(!s){if(done)done(false,'服务不存在');return;}
+  if(s.busy){if(done)done(false,'已有操作在进行');return;}
+  var fail=!!s.failNext&&act==='start';
+  s.busy=act==='start'?'starting':act==='stop'?'stopping':'restarting';
+  render();
+  setTimeout(function(){
+    s.busy=null;
+    var label=OP_LABEL[act];
+    if(fail){
+      s.state='failed';s.health='unhealthy';s.exitCode=137;
+      s.history.unshift({t:now(),op:label,ok:false,msg:'容器退出码 137（OOMKilled）'});
+      render();
+      toast({kind:'error',title:'启动失败 · '+s.name,detail:'容器退出码 137（OOMKilled）',action:{label:'查看详情',fn:function(){showError(s);}}});
+      if(done)done(false,'退出码 137（OOMKilled）');
+      return;
+    }
+    if(act==='start'){
+      s.state='running';s.health=s.container?'healthy':(s.hc==='none'?'not-configured':'healthy');s.uptime='刚刚';s.since=now();s.exitCode=null;
+      if(!s.pid&&!s.container)s.pid=10000+Math.floor(Math.random()*40000);
+      if(!s.procs)s.procs=s.container?1:4;
+      if(!s.cpu)s.cpu=0.8;
+      if(!s.mem)s.mem=s.container?64:120;
+      if(!s.cpuHist.length){s.cpuHist=mkHist(Math.floor(Math.random()*999)+1,.2,.2);s.memHist=mkHist(Math.floor(Math.random()*999)+1,.3,.2);}
+    }else if(act==='stop'){s.state='stopped';s.health='not-configured';}
+    else{s.state='running';s.uptime='刚刚';s.since=now();}
+    var msg=act==='start'?(s.container?'docker start 完成':(s.hc==='none'?'进程已启动':'健康检查通过')):act==='stop'?'已停止，受管进程全部退出':'已重新启动';
+    s.history.unshift({t:now(),op:label,ok:true,msg:msg});
+    render();toast({kind:'success',title:label+'完成 · '+s.name,detail:msg});
+    if(done)done(true,msg);
+  },1100);
+}
+function batchOp(act){
+  var ids=Object.keys(S.batch).filter(function(k){return S.batch[k];});
+  if(!ids.length)return;
+  var results=[],pending=ids.length;
+  ids.forEach(function(id,i){
+    setTimeout(function(){
+      op(id,act,function(ok,msg){results.push({id:id,name:(svc(id)||{}).name||id,ok:ok,msg:msg});pending--;if(!pending){results.sort(function(a,b){return ids.indexOf(a.id)-ids.indexOf(b.id);});S.dialog={type:'batch',title:'批量'+OP_LABEL[act]+'结果',items:results};renderOverlays();}});
+    },i*320);
+  });
+}
+function showError(s){
+  S.dialog={type:'error',title:'启动失败 · '+s.name,msg:'daemon 已完成启动操作，但服务没有进入运行状态。',detail:'docker start '+s.name+'\nError response from daemon: container '+s.containerId.slice(0,12)+' exited with code 137 (OOMKilled)\nlast log: FATAL: JavaScript heap out of memory',tip:'容器内存不足。调大容器的内存限制或减少导入批次后重试；ServerOn 不会自动重建容器。'};
+  renderOverlays();
+}
+function refresh(){
+  if(S.scanning)return;
+  S.scanning=true;render();
+  setTimeout(function(){S.scanning=false;render();toast({kind:'success',title:'自动发现完成',detail:'8 个服务 · 1 个容器状态已更新'});},1300);
+}
+function copyText(t){
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).catch(function(){});return;}
+  var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(err){}document.body.removeChild(ta);
+}
+function exportLogs(s){
+  if(!s)return;
+  var blob=new Blob([logText(s)],{type:'text/plain;charset=utf-8'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=s.name+'-logs.txt';document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+  toast({kind:'info',title:'已导出 '+s.name+'-logs.txt',detail:logFilter(s).length+' 条日志'});
+}
+function removeDraft(){for(var i=services.length-1;i>=0;i--){if(services[i].draft)services.splice(i,1);}}
+function createDraft(kind){
+  var w=kind==='wsl';
+  removeDraft();
+  var d={id:'draft-'+(++S.seq),draft:true,name:'new-service',kind:kind,group:w?'WSL 脚本服务':'Windows 服务',sub:w?'Ubuntu · /home/me/new-service':'D:\\work\\new-service',state:'stopped',health:'not-configured',cpu:0,mem:0,procs:0,pid:0,uptime:'—',ports:'',distro:w?'Ubuntu':'',compose:'',image:'',
+   type:w?'WSL 脚本服务':'Windows 脚本服务',origin:'草稿',svcGroup:'',shell:w?'Bash':'PowerShell',workdir:w?'/home/me/new-service':'D:\\work\\new-service',script:w?'set -e\n\nexec npm run dev':'npm run dev',env:[],hc:'none',hcTarget:'',hcInterval:10,hcTimeout:3000,stopTimeout:10,autoStart:false,enabled:true,restart:'never',restartAttempts:3,restartDelay:5,deps:[],cpuHist:[],memHist:[],history:[],logs:[]};
+  services.push(d);S.selected=d.id;S.tab='config';S.dirty=true;S.filter='all';S.env='';S.createOpen=false;S.lastTab='';
+  render();toast({kind:'info',title:'已创建草稿',detail:'填写完成后点击“保存更改”'});
+}
+function askDelete(id){
+  var s=svc(id);if(!s)return;
+  S.ctx=null;S.menu=null;
+  var live=!!(s.busy||s.state==='running'||s.state==='degraded'||s.state==='starting'||s.state==='stopping');
+  S.dialog={type:'confirm',id:id,blocked:live,title:'删除服务 · '+s.name,msg:live?'服务正在运行，daemon 会拒绝删除。请先停止服务。':s.container?'容器由 Docker Engine 管理：从列表移除后，容器本身不受影响。':'删除后配置会从 config.json 移除，daemon 会保留一份备份。',confirm:'删除',onConfirm:function(){
+    services=services.filter(function(x){return x.id!==id;});delete S.batch[id];
+    if(S.selected===id){S.selected=services.length?services[0].id:'';S.dirty=false;}
+    toast({kind:'info',title:'已删除 · '+s.name});
+  }};
+  renderOverlays();
+}
+
+/* ---------- 浮层 ---------- */
+function menuItems(items){
+  return items.map(function(it){
+    if(it[0]==='sep')return '<div class="sep"></div>';
+    return '<button data-act="'+it[3]+'" data-mi="'+it[0]+'"'+(it[2]?' class="danger"':'')+'>'+(it[4]?ic(it[4],14):'')+it[1]+'</button>';
+  }).join('');
+}
+function dialogHtml(){
+  var d=S.dialog;if(!d)return '';
+  var ft,body='';
+  if(d.type==='error'){
+    body='<div class="hd"><span style="color:var(--danger)">'+ic('warning',18)+'</span><div><h3>'+esc(d.title)+'</h3><p class="msg">'+esc(d.msg)+'</p></div></div><pre>'+esc(d.detail)+'</pre><div class="tip">'+ic('activity',14)+'<span>'+esc(d.tip)+'</span></div>';
+    ft='<button class="btn ghost" data-act="dialog-close">关闭</button><button class="btn" data-act="dialog-logs">查看日志</button><button class="btn primary" data-act="dialog-copy">'+ic('copy',13)+'复制详情</button>';
+  }else if(d.type==='batch'){
+    var ok=d.items.filter(function(i){return i.ok;}).length;
+    body='<div class="hd"><span style="color:var(--info)">'+ic('activity',18)+'</span><div><h3>'+esc(d.title)+'</h3><p class="msg">'+ok+' 项成功，'+(d.items.length-ok)+' 项失败</p></div></div><div class="reslist">'+d.items.map(function(i){return '<div class="it"><span style="color:var('+(i.ok?'--success':'--danger')+')">'+ic(i.ok?'check':'close',14)+'</span><span class="nm">'+esc(i.name)+'</span><span class="ms">'+esc(i.msg)+'</span></div>';}).join('')+'</div>';
+    ft='<button class="btn primary" data-act="dialog-close">完成</button>';
+  }else{
+    body='<div class="hd"><span style="color:var(--danger)">'+ic('trash',18)+'</span><div><h3>'+esc(d.title)+'</h3><p class="msg">'+esc(d.msg)+'</p></div></div>';
+    ft='<button class="btn ghost" data-act="dialog-close">取消</button>'+(d.blocked?'<button class="btn" disabled>删除</button><button class="btn primary" data-act="dialog-stop">停止服务</button>':'<button class="btn danger" data-act="dialog-confirm">'+esc(d.confirm)+'</button>');
+  }
+  return '<div class="mask" data-act="close-overlays"><div class="dialog" role="dialog" aria-modal="true">'+body+'<div class="ft">'+ft+'</div></div></div>';
+}
+function renderOverlays(){
+  var h='',s=svc(S.selected);
+  if(S.createOpen){
+    h+='<div class="catcher" data-act="close-overlays"></div><div class="menu" style="top:52px;right:14px"><div class="mt">新建</div>'
+     +'<button data-act="create-kind" data-kind="windows">'+ic('windows',14)+'Windows 脚本服务</button><button data-act="create-kind" data-kind="wsl">'+ic('terminal',14)+'WSL 脚本服务</button></div>';
+  }
+  if(S.menu&&s){
+    var items=[['copy','复制配置',false,'menu-item','copy'],[s.ports?'port':'port','打开端口',false,'menu-item','external'],['sep'],['delete','删除服务…',true,'menu-item','trash']];
+    h+='<div class="catcher" data-act="close-overlays"></div><div class="menu" style="left:'+S.menu.x+'px;top:'+S.menu.y+'px">'+menuItems(items)+'</div>';
+  }
+  if(S.ctx){
+    var c=svc(S.ctx.id);
+    if(c){
+      var it=[];
+      if(c.state==='running'||c.state==='degraded'){it.push(['stop','停止',false,'ctx-item','stop']);it.push(['restart','重启',false,'ctx-item','restart']);}
+      else if(c.state==='stopped'||c.state==='failed'){it.push(['start','启动',false,'ctx-item','play']);}
+      it.push(['logs','查看日志',false,'ctx-item','terminal']);it.push(['copy','复制名称',false,'ctx-item','copy']);it.push(['sep']);it.push(['delete','删除服务…',true,'ctx-item','trash']);
+      h+='<div class="catcher" data-act="close-overlays"></div><div class="menu" style="left:'+S.ctx.x+'px;top:'+S.ctx.y+'px">'+menuItems(it)+'</div>';
+    }
+  }
+  h+=dialogHtml();
+  $('#overlays').innerHTML=h;
+}
+function openMenu(btn){
+  var r=btn.getBoundingClientRect(),a=app.getBoundingClientRect();
+  S.menu={x:Math.max(8,r.right-a.left-184),y:r.bottom-a.top+4};S.createOpen=false;S.ctx=null;renderOverlays();
+}
+
+/* ---------- 状态切换 ---------- */
+function select(id){if(S.selected!==id){removeDraft();S.selected=id;S.dirty=false;S.logQuery='';S.logStream='all';S.lastTab='';}render();}
+function setTab(tab){if(S.tab===tab)return;S.tab=tab;renderDetail();}
+function toggleBatch(id){S.batch[id]=!S.batch[id];renderList();var r=$('.row[data-id="'+id+'"]');if(r)r.focus();}
+function move(dir){
+  var list=visible();if(!list.length)return;
+  var i=-1;list.forEach(function(s,n){if(s.id===S.selected)i=n;});
+  var j=i<0?0:Math.max(0,Math.min(list.length-1,i+dir));
+  select(list[j].id);
+  var row=$('.row[data-id="'+list[j].id+'"]');if(row){row.scrollIntoView({block:'nearest'});row.focus();}
+}
+function setTheme(t){S.theme=t;$$('.app').forEach(function(a){a.setAttribute('data-theme',t);});renderHdr();syncCtl();}
+function setMode(m){
+  S.mode=m;S.createOpen=false;S.menu=null;S.ctx=null;S.dialog=null;
+  if(m==='batch'){S.batch={'my-api':true,'postgres':true,'shop-api-1':true};}else{S.batch={};}
+  if(m==='error'){S.selected='shop-api-1';S.tab='overview';S.lastTab='';showError(svc('shop-api-1'));}
+  render();syncCtl();
+}
+function syncCtl(){
+  $$('#ctlTheme button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-theme')===S.theme);});
+  $$('#ctlMode button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-mode')===S.mode);});
+  $$('#ctlWidth button').forEach(function(b){var v=b.getAttribute('data-w');b.classList.toggle('on',v==='fit'?S.fit:(!S.fit&&+v===S.width));});
+}
+function layoutWin(){
+  var wrap=$('#winWrap'),win=$('#win'),stage=$('.stage');
+  var w=S.width,h=w===1024?720:800,avail=stage.clientWidth-48;
+  var fit=S.fit&&avail<w,s=fit?avail/w:1;
+  win.className='win'+(w===1024?' compact':'');
+  win.style.transform=fit?'scale('+s+')':'none';
+  wrap.style.width=(w*s)+'px';wrap.style.height=(h*s)+'px';
+}
+function render(){renderHdr();renderSide();renderStrip();renderList();renderDetail();renderStatus();renderOverlays();}
+
+/* ---------- 事件 ---------- */
+function act(t,e){
+  var a=t.getAttribute('data-act'),id=t.getAttribute('data-id'),s;
+  switch(a){
+   case 'start':case 'stop':case 'restart':op(id||S.selected,a);break;
+   case 'refresh':refresh();break;
+   case 'theme':setTheme(S.theme==='dark'?'light':'dark');break;
+   case 'settings':toast({kind:'info',title:'设置',detail:'设置页不在本轮设计范围内：主题、关闭到托盘、随登录启动。'});break;
+   case 'create':S.createOpen=!S.createOpen;S.menu=null;S.ctx=null;renderOverlays();break;
+   case 'create-kind':createDraft(t.getAttribute('data-kind'));break;
+   case 'close-overlays':if(t===e.target){S.createOpen=false;S.menu=null;S.ctx=null;S.dialog=null;renderOverlays();}break;
+   case 'filter':S.filter=t.getAttribute('data-filter');S.env='';render();break;
+   case 'env':var k=t.getAttribute('data-env');S.env=(S.env===k?'':k);S.filter='all';render();break;
+   case 'tab':setTab(t.getAttribute('data-tab'));break;
+   case 'sort':S.sort=S.sort==='name'?'state':S.sort==='state'?'res':'name';renderList();break;
+   case 'batch-toggle':setMode(S.mode==='batch'?'normal':'batch');break;
+   case 'batch-op':batchOp(t.getAttribute('data-op'));break;
+   case 'batch-clear':S.batch={};render();break;
+   case 'reset-filter':S.filter='all';S.env='';S.query='';$('#searchInput').value='';render();break;
+   case 'seg':s=svc(S.selected);if(s){s[t.getAttribute('data-field')]=t.getAttribute('data-value');S.dirty=true;renderDetail();}break;
+   case 'switch':s=svc(S.selected);if(s){var f=t.getAttribute('data-field');s[f]=!s[f];S.dirty=true;renderDetail();}break;
+   case 'env-add':s=svc(S.selected);if(s){s.env.push(['','']);S.dirty=true;renderDetail();}break;
+   case 'env-del':s=svc(S.selected);if(s){s.env.splice(+t.getAttribute('data-i'),1);S.dirty=true;renderDetail();}break;
+   case 'dep-del':s=svc(S.selected);if(s){s.deps.splice(+t.getAttribute('data-i'),1);S.dirty=true;renderDetail();}break;
+   case 'tpl':applyTemplate(t.getAttribute('data-tpl'));break;
+   case 'save':saveConfig();break;
+   case 'discard':discard();break;
+   case 'menu-toggle':openMenu(t);break;
+   case 'menu-item':var mi=t.getAttribute('data-mi'),cs=svc(S.selected);S.menu=null;
+    if(mi==='copy'&&cs){copyText(JSON.stringify({name:cs.name,workdir:cs.workdir,script:cs.script},null,2));toast({kind:'info',title:'已复制配置 · '+cs.name});}
+    if(mi==='port'&&cs)toast({kind:'info',title:'打开端口',detail:'在浏览器中打开 http://127.0.0.1:'+cs.ports.split('/')[0]});
+    if(mi==='delete'&&cs)askDelete(cs.id);
+    renderOverlays();break;
+   case 'ctx-item':var ci=t.getAttribute('data-mi'),cid=S.ctx?S.ctx.id:null,ts=svc(cid);S.ctx=null;
+    if(ci==='logs'&&cid){select(cid);setTab('logs');}
+    else if(ci==='copy'&&ts){copyText(ts.name);toast({kind:'info',title:'已复制名称 · '+ts.name});}
+    else if(ci==='delete'&&cid)askDelete(cid);
+    else if(cid)op(cid,ci);
+    renderOverlays();break;
+   case 'dialog-close':S.dialog=null;renderOverlays();break;
+   case 'dialog-copy':copyText(S.dialog?S.dialog.detail||'':'');toast({kind:'info',title:'已复制到剪贴板'});break;
+   case 'dialog-logs':S.dialog=null;setTab('logs');renderOverlays();break;
+   case 'dialog-confirm':var fn=S.dialog?S.dialog.onConfirm:null;S.dialog=null;if(fn)fn();render();break;
+   case 'dialog-stop':var sid=S.dialog?S.dialog.id:null;S.dialog=null;renderOverlays();if(sid)op(sid,'stop');break;
+   case 'toast-close':dismiss(+t.getAttribute('data-tid'));break;
+   case 'toast-action':var tid=+t.getAttribute('data-tid'),fn2=S.toastActions[tid];dismiss(tid);if(fn2)fn2();break;
+   case 'log-stream':S.logStream=t.getAttribute('data-stream');renderDetail();break;
+   case 'log-wrap':S.logWrap=!S.logWrap;renderDetail();break;
+   case 'log-follow':S.logFollow=!S.logFollow;S.logNew=0;renderDetail();break;
+   case 'log-copy':s=svc(S.selected);if(s){copyText(logText(s));toast({kind:'info',title:'已复制 '+logFilter(s).length+' 条日志'});}break;
+   case 'log-export':exportLogs(svc(S.selected));break;
+   case 'open-port':s=svc(S.selected);if(s&&s.ports)toast({kind:'info',title:'打开端口',detail:'在浏览器中打开 http://127.0.0.1:'+s.ports.split('/')[0]});break;
+   case 'retry':setMode('normal');toast({kind:'success',title:'守护进程已重新连接',detail:'状态快照已对账'});break;
+  }
+}
+app.addEventListener('click',function(e){
+  if(e.button!==0)return;
+  var t=e.target.closest('[data-act]');
+  if(t){act(t,e);return;}
+  var row=e.target.closest('.row');
+  if(row&&row.getAttribute('data-id')){
+    var id=row.getAttribute('data-id');
+    if(S.mode==='batch')toggleBatch(id);else select(id);
+    var r=$('.row[data-id="'+id+'"]');if(r)r.focus();
+  }
+});
+app.addEventListener('contextmenu',function(e){
+  var row=e.target.closest('.row');
+  if(!row||!row.getAttribute('data-id')){if(S.ctx||S.menu){e.preventDefault();S.ctx=null;S.menu=null;renderOverlays();}return;}
+  e.preventDefault();
+  var a=app.getBoundingClientRect(),id=row.getAttribute('data-id');
+  S.ctx={id:id,x:Math.max(8,Math.min(e.clientX-a.left,a.width-196)),y:Math.max(8,Math.min(e.clientY-a.top,a.height-190))};
+  S.menu=null;S.createOpen=false;renderOverlays();
+});
+app.addEventListener('input',function(e){
+  var t=e.target,f=t.getAttribute&&t.getAttribute('data-field'),s;
+  if(t.id==='searchInput'){S.query=t.value;renderList();return;}
+  if(t.id==='logSearch'){
+    S.logQuery=t.value;s=svc(S.selected);if(!s)return;
+    var lg=$('#logs'),hits=logFilter(s).length;
+    if(lg){lg.innerHTML=hits?logRows(s):'<div class="empty">'+ic('terminal',22)+'<b>没有匹配的日志</b><span>调整筛选条件后再试。</span></div>';if(S.logFollow)lg.scrollTop=lg.scrollHeight;}
+    var h=$('#logHits');if(h)h.textContent=hits+' 条命中';
+    var ft=$('#logFoot');if(ft)ft.textContent='显示 '+hits+' / '+s.logs.length+' 条';
+    return;
+  }
+  if(f){
+    s=svc(S.selected);if(!s)return;
+    var v=t.value;
+    if(/^(hcInterval|hcTimeout|stopTimeout|restartAttempts|restartDelay)$/.test(f))v=parseInt(v,10)||0;
+    s[f]=v;S.dirty=true;
+    if(f==='script'){var ln=$('#ln');if(ln)ln.textContent=lineNums(v.split('\n').length);}
+    validateUI();updateDirty();return;
+  }
+  if(t.hasAttribute&&t.hasAttribute('data-envi')){
+    s=svc(S.selected);if(!s)return;
+    var i=+t.getAttribute('data-envi'),k=+t.getAttribute('data-envk');
+    if(s.env[i]){s.env[i][k]=t.value;S.dirty=true;updateDirty();}
+  }
+});
+app.addEventListener('change',function(e){
+  var t=e.target,s;
+  if(t.id==='depSel'&&t.value){s=svc(S.selected);if(s){s.deps.push([t.value,'healthy']);S.dirty=true;renderDetail();}return;}
+  var f=t.getAttribute&&t.getAttribute('data-field');
+  if(f&&t.tagName==='SELECT'){s=svc(S.selected);if(s){s[f]=t.value;S.dirty=true;renderDetail();}}
+});
+document.addEventListener('keydown',function(e){
+  var ae=document.activeElement,tag=ae&&ae.tagName||'';
+  var inInput=tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT';
+  var inApp=ae&&app.contains(ae);
+  if(e.ctrlKey||e.metaKey){
+    var k=(e.key||'').toLowerCase();
+    if(k==='f'){e.preventDefault();var si=$('#searchInput');si.focus();si.select();}
+    else if(k==='s'){e.preventDefault();if(S.tab==='config')saveConfig();}
+    else if(k==='n'){e.preventDefault();S.createOpen=true;S.menu=null;S.ctx=null;renderOverlays();}
+    else if(k==='1'||k==='2'||k==='3'){e.preventDefault();setTab(['overview','config','logs'][+k-1]);}
+    return;
+  }
+  if(e.key==='Escape'){
+    if(S.createOpen||S.menu||S.ctx||S.dialog){S.createOpen=false;S.menu=null;S.ctx=null;S.dialog=null;renderOverlays();}
+    else if(inInput)ae.blur();
+    return;
+  }
+  if(e.key==='F5'){e.preventDefault();refresh();return;}
+  if(inInput||!inApp)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();move(e.key==='ArrowDown'?1:-1);}
+  else if(e.key==='Enter'&&ae.classList.contains('row')){e.preventDefault();var p=$('#pane'),first=p&&p.querySelector('button,input,select,textarea');if(first)first.focus();}
+  else if(e.key===' '&&ae.classList.contains('row')&&S.mode==='batch'){e.preventDefault();toggleBatch(ae.getAttribute('data-id'));}
+});
+$('#ctlTheme').addEventListener('click',function(e){var b=e.target.closest('button');if(b)setTheme(b.getAttribute('data-theme'));});
+$('#ctlMode').addEventListener('click',function(e){var b=e.target.closest('button');if(b)setMode(b.getAttribute('data-mode'));});
+$('#ctlWidth').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var v=b.getAttribute('data-w');S.widthChosen=true;if(v==='fit'){S.fit=true;}else{S.fit=false;S.width=+v;}layoutWin();syncCtl();});
+window.addEventListener('resize',function(){if(!S.widthChosen)S.fit=($('.stage').clientWidth-48)<1280;layoutWin();syncCtl();});
+
+/* ---------- 说明区：前后对比小图 ---------- */
+function batchSample(){
+  return '<div class="stack"><div class="batchbar" style="border-radius:8px;border:1px solid color-mix(in srgb,var(--accent) 22%,transparent)"><span class="cnt">已选 3 项</span><span class="sp"></span><button class="btn sm">启动</button><button class="btn sm">停止</button><button class="btn sm">重启</button></div>'
+   +'<div class="reslist"><div class="it"><span style="color:var(--success)">'+ic('check',14)+'</span><span class="nm">my-api</span><span class="ms">健康检查通过</span></div><div class="it"><span style="color:var(--success)">'+ic('check',14)+'</span><span class="nm">postgres</span><span class="ms">docker start 完成</span></div><div class="it"><span style="color:var(--danger)">'+ic('close',14)+'</span><span class="nm">shop-api-1</span><span class="ms">退出码 137（OOMKilled）</span></div></div></div>';
+}
+function renderMinis(){
+  var api=svc('my-api'),bad=svc('shop-api-1');
+  $('#mini1a').innerHTML='<div class="stack"><div class="hstack"><button class="fbtn pri">启动服务</button><span class="muted">点击后</span></div><div class="status"><i class="dot" style="--t:var(--success)"></i><span>启动完成</span></div><div class="muted">期间界面没有任何变化，结果只在底栏一行小字</div></div>';
+  $('#mini1b').innerHTML='<div class="stack"><div class="hstack"><button class="btn primary" disabled><i class="spin"></i>启动中…</button>'+badge('starting')+'</div><div class="toast success">'+ic('check',15)+'<div class="tx"><div class="tt">启动完成 · my-api</div><div class="td">健康检查通过</div></div></div><div class="toast error">'+ic('warning',15)+'<div class="tx"><div class="tt">启动失败 · shop-api-1</div><div class="td">容器退出码 137（OOMKilled）</div><button class="ta">查看详情</button></div></div></div>';
+  $('#mini2a').innerHTML='<div class="oldrow"><span class="tile" style="--k:var(--kind-windows)">'+ic('windows',16)+'</span><span class="tx"><span class="nm">my-api</span><span class="sub">D:\\work\\api · :3000</span></span><span class="st"><i class="dot" style="--t:var(--success)"></i>运行中</span></div><div class="oldrow"><span class="tile" style="--k:var(--kind-container)">'+ic('container',16)+'</span><span class="tx"><span class="nm">shop-api-1</span><span class="sub">Ubuntu · shop-api:latest · :8080</span></span><span class="st"><i class="dot" style="--t:var(--danger)"></i>失败</span></div>';
+  $('#mini2b').innerHTML=rowHtml(api)+rowHtml(bad);
+  $('#mini3a').innerHTML='<div class="stack"><div class="hstack"><button class="fbtn pri">启动服务</button><button class="fbtn">停止</button><button class="ibtn" style="border-color:var(--border-soft)">'+ic('restart',15)+'</button></div><div class="fin">搜索服务、容器或发行版</div><div class="muted">标准控件 4px 圆角、灰色底；自定义图标按钮 6px 圆角、带色调</div></div>';
+  $('#mini3b').innerHTML='<div class="stack"><div class="hstack"><button class="btn primary">启动服务</button><button class="btn">停止</button><button class="btn ghost">重启</button><button class="btn danger">删除</button></div><div class="hstack"><label class="search" style="flex:1">'+ic('search',14)+'<input placeholder="搜索服务、容器、端口或镜像" readonly></label><div class="seg"><button class="on">PowerShell</button><button>CMD</button></div><button class="switch on" aria-label="开关"></button></div></div>';
+  $('#mini4a').innerHTML='<div class="stack"><div class="field"><label>健康检查</label><div class="fin">none / http / tcp</div></div><div class="field"><label>WSL 发行版</label><div class="fin">Ubuntu</div></div><div class="muted">需要手输，输错要到保存后才报错</div></div>';
+  $('#mini4b').innerHTML='<div class="stack"><div class="field"><label>健康检查</label><div class="seg"><button>无</button><button>TCP</button><button class="on">HTTP</button></div></div><div class="field invalid"><label>检查目标</label><input class="input mono" value="127.0.0.1:3000/health" readonly><span class="err">需要以 http:// 或 https:// 开头</span></div><div class="field"><label>WSL 发行版</label><select class="input"><option selected>Ubuntu</option><option>Debian</option></select></div></div>';
+  $('#mini5a').innerHTML='<div class="stack"><div class="muted">全局快捷键</div><div class="hstack"><kbd>Esc</kbd><span class="muted">仅用于关闭“新建”菜单</span></div><div class="muted">没有列表导航、搜索、保存和刷新快捷键；没有多选</div></div>';
+  $('#mini5b').innerHTML=batchSample();
+  $('#miniBatch').innerHTML=batchSample();
+  var lines=api.logs.slice(1,4);
+  $('#mini6a').innerHTML='<div class="stack"><div class="hstack"><span class="chip on">全部</span><span class="chip">输出</span><span class="chip">错误</span><span class="sp"></span><span class="muted">8 条</span></div><div class="mini-logs">'+lines.map(function(l){return '<div class="ln"><span class="tm">'+l.t+'</span><span class="lv">'+LV[l.lv].label+'</span><span>'+esc(l.msg)+'</span></div>';}).join('')+'</div></div>';
+  $('#mini6b').innerHTML='<div class="stack"><div class="hstack"><label class="search sm">'+ic('search',13)+'<input value="listening" readonly></label><span class="btn sm">'+ic('copy',13)+'复制</span><span class="btn sm">'+ic('download',13)+'导出</span><span class="btn sm on">'+ic('wrap',13)+'换行</span></div><div class="logs" style="border-radius:8px;border:1px solid var(--border-soft)">'+lines.map(function(l,i){return '<div class="ln-row"><span class="n">'+(i+2)+'</span><span class="tm">'+l.t+'</span><span class="lv" style="color:'+LV[l.lv].c+'">'+LV[l.lv].label+'</span><span class="msg">'+hl(l.msg,'listening')+'</span></div>';}).join('')+'</div></div>';
+}
+function renderMatrix(){
+  var rows=[['主要','primary'],['次要',''],['幽灵','ghost'],['危险','danger']],cols=['默认','悬停','按下','禁用','进行中'];
+  var h='<div></div>'+cols.map(function(c){return '<div class="h">'+c+'</div>';}).join('');
+  rows.forEach(function(r){
+    h+='<div class="r">'+r[0]+'</div>';
+    cols.forEach(function(c,i){
+      var cls='btn '+r[1]+(i===1?' force-hover':i===2?' force-active':'');
+      var inner=i===4?'<i class="spin"></i>进行中…':(r[0]==='危险'?'删除':'启动服务');
+      h+='<div class="c"><div class="app mini" data-theme="'+S.theme+'"><button class="'+cls+'"'+(i===3||i===4?' disabled':'')+'>'+inner+'</button></div></div>';
+    });
+  });
+  $('#matrix').innerHTML=h;
+}
+
+/* ---------- 启动 ---------- */
+$('#logoCap').innerHTML=logo(16);
+$('#logoHdr').innerHTML=logo(26);
+$('#searchIcon').innerHTML=ic('search',15);
+$('#plusIcon').innerHTML=ic('plus',13);
+$$('[data-act="settings"]').forEach(function(b){b.innerHTML=ic('sliders',16);});
+renderMinis();renderMatrix();S.fit=($('.stage').clientWidth-48)<1280;layoutWin();render();syncCtl();
+})();
+</script>
+</body>
+</html>

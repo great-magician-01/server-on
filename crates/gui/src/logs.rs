@@ -3,7 +3,7 @@ use chrono::Local;
 use server_on_core::event::{LogEvent, LogStream};
 
 pub const LOG_CAP: usize = 2_000;
-pub const RECENT_CAP: usize = 30;
+pub const RECENT_CAP: usize = 8;
 
 #[derive(Default)]
 pub struct LogBuffer {
@@ -143,7 +143,34 @@ pub fn matches(log: &LogEvent, filter: &str, stream: &str) -> bool {
     stream_matches && (filter.is_empty() || log.message.to_lowercase().contains(filter))
 }
 
-pub fn to_line(log: &LogEvent) -> LogLine {
+/// Splits a message around the first case-insensitive match of the filter.
+/// Returns no hit when the filter is empty, when there is no match, or when
+/// case folding changes the byte length of the message and offsets can no
+/// longer be trusted.
+fn split_hit(message: &str, filter: &str) -> (bool, String, String, String) {
+    if filter.is_empty() {
+        return (false, String::new(), String::new(), String::new());
+    }
+    let lower = message.to_lowercase();
+    if lower.len() != message.len() {
+        return (false, String::new(), String::new(), String::new());
+    }
+    match lower.find(filter) {
+        Some(index) => {
+            let end = index + filter.len();
+            (
+                true,
+                message[..index].to_owned(),
+                message[index..end].to_owned(),
+                message[end..].to_owned(),
+            )
+        }
+        None => (false, String::new(), String::new(), String::new()),
+    }
+}
+
+pub fn to_line(log: &LogEvent, number: i32, filter: &str) -> LogLine {
+    let (has_hit, before, hit, after) = split_hit(&log.message, filter);
     LogLine {
         time: log
             .timestamp
@@ -158,18 +185,66 @@ pub fn to_line(log: &LogEvent) -> LogLine {
         }
         .into(),
         message: log.message.clone().into(),
+        number,
+        has_hit,
+        before: before.into(),
+        hit: hit.into(),
+        after: after.into(),
     }
 }
 
 pub fn filtered_lines(logs: &[LogEvent], filter: &str, stream: &str) -> Vec<LogLine> {
+    filtered_lines_from(logs, filter, stream, 1)
+}
+
+/// Numbers the filtered rows starting at `start`, so appended rows continue the
+/// last visible row instead of restarting at 1.
+pub fn filtered_lines_from(
+    logs: &[LogEvent],
+    filter: &str,
+    stream: &str,
+    start: i32,
+) -> Vec<LogLine> {
     logs.iter()
         .filter(|log| matches(log, filter, stream))
-        .map(to_line)
+        .enumerate()
+        .map(|(index, log)| to_line(log, start + index as i32, filter))
         .collect()
 }
 
 pub fn recent_tail(lines: &[LogLine]) -> Vec<LogLine> {
     lines[lines.len().saturating_sub(RECENT_CAP)..].to_vec()
+}
+
+pub fn stream_counts(logs: &[LogEvent]) -> (i32, i32, i32) {
+    let mut counts = (0, 0, 0);
+    for log in logs {
+        match log.stream {
+            LogStream::Stdout => counts.0 += 1,
+            LogStream::Stderr => counts.1 += 1,
+            LogStream::System => counts.2 += 1,
+        }
+    }
+    counts
+}
+
+pub fn filtered_text(logs: &[LogEvent], filter: &str, stream: &str) -> String {
+    logs.iter()
+        .filter(|log| matches(log, filter, stream))
+        .map(|log| {
+            let level = match log.stream {
+                LogStream::Stdout => "输出",
+                LogStream::Stderr => "错误",
+                LogStream::System => "系统",
+            };
+            format!(
+                "{}  {level}  {}",
+                log.timestamp.with_timezone(&Local).format("%H:%M:%S"),
+                log.message
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[cfg(test)]
@@ -260,7 +335,7 @@ mod tests {
             event(2, LogStream::System, "second error"),
         ];
         let filtered = filtered_lines(&logs, "error", "all");
-        assert_eq!(messages(&filtered), vec!["first ERROR", "second error"]);
+        assert_eq!(messages(&filtered), ["first ERROR", "second error"]);
         assert_eq!(filtered_lines(&logs, "error", "stderr").len(), 1);
 
         let lines = (0..40)
@@ -271,8 +346,64 @@ mod tests {
             .collect::<Vec<_>>();
         let recent = recent_tail(&lines);
         assert_eq!(recent.len(), RECENT_CAP);
-        assert_eq!(recent[0].message, "line 10");
+        assert_eq!(recent[0].message, "line 32");
         assert_eq!(recent[RECENT_CAP - 1].message, "line 39");
+    }
+
+    #[test]
+    fn filtered_lines_number_rows_and_split_the_search_hit() {
+        let logs = vec![
+            event(0, LogStream::Stdout, "server listening on :3000"),
+            event(1, LogStream::Stdout, "nothing here"),
+        ];
+        let lines = filtered_lines(&logs, "listening", "all");
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].number, 1);
+        assert!(lines[0].has_hit);
+        assert_eq!(lines[0].before, "server ");
+        assert_eq!(lines[0].hit, "listening");
+        assert_eq!(lines[0].after, " on :3000");
+
+        let unfiltered = filtered_lines(&logs, "", "all");
+        assert_eq!(unfiltered[1].number, 2);
+        assert!(!unfiltered[1].has_hit);
+    }
+
+    #[test]
+    fn appended_lines_continue_the_last_number() {
+        let mut lines = filtered_lines(
+            &[
+                event(0, LogStream::Stdout, "one"),
+                event(1, LogStream::Stdout, "two"),
+            ],
+            "",
+            "all",
+        );
+        assert_eq!(
+            lines.iter().map(|line| line.number).collect::<Vec<_>>(),
+            [1, 2]
+        );
+
+        let next = lines.last().map(|line| line.number + 1).unwrap_or(1);
+        let appended = filtered_lines_from(
+            &[
+                event(2, LogStream::Stdout, "three"),
+                event(3, LogStream::Stdout, "four"),
+            ],
+            "",
+            "all",
+            next,
+        );
+        assert_eq!(
+            appended.iter().map(|line| line.number).collect::<Vec<_>>(),
+            [3, 4]
+        );
+        lines.extend(appended);
+        lines.remove(0);
+        assert_eq!(
+            lines.iter().map(|line| line.number).collect::<Vec<_>>(),
+            [2, 3, 4]
+        );
     }
 
     #[test]

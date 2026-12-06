@@ -1,6 +1,7 @@
 export global Theme {
     in-out property <bool> dark: true;
 
+    // 表面
     out property <color> bg: dark ? #0D131A : #EDF2F7;
     out property <color> bg-deep: dark ? #0C141D : #F6F8FB;
     out property <color> surface: dark ? #111922 : #FFFFFF;
@@ -8,12 +9,19 @@ export global Theme {
     out property <color> panel-raised: dark ? #1A242F : #F7F9FC;
     out property <color> panel-hover: dark ? #1C2935 : #EDF3F8;
     out property <color> sidebar: dark ? #0F161E : #F4F7FA;
+    out property <color> overlay-hover: dark ? #FFFFFF08 : #0B355408;
+
+    // 边框
     out property <color> border: dark ? #293642 : #D7E1EA;
     out property <color> border-soft: dark ? #202D38 : #E4EBF1;
     out property <color> border-strong: dark ? #3C4A5C : #B8C6D6;
+
+    // 文字
     out property <color> text: dark ? #EDF4FA : #182432;
     out property <color> text-secondary: dark ? #B4C3D3 : #465A6E;
     out property <color> text-muted: dark ? #8E9FB2 : #607286;
+
+    // 强调色与语义色：状态只用成功、警告、危险、信息、中性五种
     out property <color> accent: dark ? #60CDFF : #086DA9;
     out property <color> accent-strong: dark ? #2FA9F4 : #075D91;
     out property <color> accent-soft: dark ? #122D3F : #E3F1FA;
@@ -21,34 +29,55 @@ export global Theme {
     out property <color> warning: dark ? #F3C76F : #875200;
     out property <color> danger: dark ? #FF8B9C : #B32E45;
     out property <color> info: dark ? #82C5FF : #185F9E;
-    out property <color> violet: dark ? #C4B5FD : #674CA5;
-    out property <color> teal: dark ? #5EEAD4 : #08736B;
-    out property <color> pink: dark ? #F5A4C5 : #9A3664;
+
+    // 运行时类型色：只用于类型图标，不承担状态含义
+    out property <color> kind-windows: dark ? #82C5FF : #185F9E;
+    out property <color> kind-wsl: dark ? #C4B5FD : #674CA5;
+    out property <color> kind-container: dark ? #5EEAD4 : #08736B;
+
+    // 主按钮：深色主题用亮底深字，保证对比度
+    out property <color> btn-bg: dark ? #60CDFF : #086DA9;
+    out property <color> btn-fg: dark ? #06202E : #FFFFFF;
+
+    // 日志
     out property <color> log-bg: dark ? #0C141D : #F6F8FB;
     out property <color> log-text: dark ? #C6D3E1 : #36495D;
-    out property <color> overlay-hover: dark ? #FFFFFF08 : #0B355408;
-    out property <color> shadow: dark ? #00000055 : #15304D18;
+
+    // 浮层与骨架屏
+    out property <color> shadow: dark ? #00000099 : #15304D40;
+    out property <color> mask: dark ? #060A108F : #0A10188F;
+    out property <color> skeleton: dark ? #1F2A36 : #E1E9F1;
+    out property <color> skeleton-hi: dark ? #2A3848 : #EDF2F7;
+
     out property <string> ui-font: "Microsoft YaHei UI";
     out property <string> mono-font: "Cascadia Mono";
+
     out property <length> font-xs: 11px;
     out property <length> font-sm: 12px;
     out property <length> font-md: 13px;
     out property <length> font-lg: 16px;
     out property <length> font-xl: 20px;
     out property <length> font-2xl: 24px;
+
     out property <length> space-1: 4px;
     out property <length> space-2: 8px;
     out property <length> space-3: 12px;
     out property <length> space-4: 16px;
     out property <length> space-5: 20px;
     out property <length> space-6: 24px;
+
     out property <length> control-sm: 28px;
     out property <length> control-md: 32px;
     out property <length> control-lg: 36px;
+    out property <length> row-height: 56px;
+
     out property <length> radius-sm: 6px;
-    out property <length> radius-md: 9px;
+    out property <length> radius-md: 8px;
     out property <length> radius-lg: 12px;
     out property <length> radius-pill: 999px;
+
+    out property <duration> motion-fast: 120ms;
+    out property <duration> motion-normal: 180ms;
 }
 
 export global Ui {
@@ -56,6 +85,7 @@ export global Ui {
         if state == "running" { return "运行中"; }
         if state == "starting" { return "启动中"; }
         if state == "stopping" { return "停止中"; }
+        if state == "restarting" { return "重启中"; }
         if state == "stopped" { return "已停止"; }
         if state == "failed" { return "失败"; }
         if state == "degraded" { return "降级"; }
@@ -63,14 +93,14 @@ export global Ui {
         if state == "missing" { return "已丢失"; }
         return "未知";
     }
+    public pure function state-busy(state: string) -> bool {
+        return state == "starting" || state == "stopping" || state == "restarting";
+    }
     public pure function state-tone(state: string) -> color {
         if state == "running" { return Theme.success; }
-        if state == "starting" { return Theme.info; }
-        if state == "stopping" { return Theme.warning; }
+        if state == "starting" || state == "restarting" { return Theme.info; }
+        if state == "stopping" || state == "degraded" { return Theme.warning; }
         if state == "failed" { return Theme.danger; }
-        if state == "degraded" { return Theme.warning; }
-        if state == "unknown" { return Theme.violet; }
-        if state == "missing" { return Theme.pink; }
         return Theme.text-muted;
     }
     public pure function health-label(health: string) -> string {
@@ -84,7 +114,6 @@ export global Ui {
         if health == "healthy" { return Theme.success; }
         if health == "unhealthy" { return Theme.danger; }
         if health == "checking" { return Theme.info; }
-        if health == "unknown" { return Theme.warning; }
         return Theme.text-muted;
     }
     public pure function kind-label(kind: string) -> string {
@@ -100,14 +129,14 @@ export global Ui {
         return "grid";
     }
     public pure function kind-tone(kind: string) -> color {
-        if kind == "windows" { return Theme.info; }
-        if kind == "wsl" { return Theme.violet; }
-        if kind == "container" { return Theme.teal; }
+        if kind == "windows" { return Theme.kind-windows; }
+        if kind == "wsl" { return Theme.kind-wsl; }
+        if kind == "container" { return Theme.kind-container; }
         return Theme.text-muted;
     }
     public pure function engine-tone(engine: string) -> color {
         if engine == "available" { return Theme.success; }
-        if engine == "stopped" { return Theme.danger; }
+        if engine == "stopped" || engine == "permission-denied" { return Theme.danger; }
         if engine == "unknown" { return Theme.warning; }
         return Theme.text-muted;
     }
@@ -122,8 +151,7 @@ export global Ui {
     public pure function log-tone(level: string) -> color {
         if level == "stderr" || level == "error" { return Theme.danger; }
         if level == "warn" { return Theme.warning; }
-        if level == "info" { return Theme.info; }
-        if level == "system" { return Theme.violet; }
-        return Theme.text-secondary;
+        if level == "system" || level == "info" { return Theme.info; }
+        return Theme.text-muted;
     }
 }
